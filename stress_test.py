@@ -96,9 +96,19 @@ def td_march(stations, mw, shoe, case):
     return T, M
 
 
-def ceil10(x):
-    # mirrors ROUNDUP(ROUND(x*10,6),0)/10
-    return math.ceil(round(x * 10, 6)) / 10
+def next10(x):
+    """Kill mud weight rule: UP to the NEXT 0.1 - an exact 0.1 still steps up (11.0 -> 11.1)."""
+    return (math.floor(round(x * 10, 6)) + 1) / 10
+
+
+def rfloor(x):
+    """A maximum allowable value: DOWN to the whole number."""
+    return math.floor(round(x, 6))
+
+
+def rnear(x):
+    """Nearest whole number, .5 up (strokes)."""
+    return math.floor(round(x, 6) + 0.5)
 
 
 def rceil(x):
@@ -127,9 +137,9 @@ class Scenario:
     def kill_expected(self):
         s = self
         vstr = (CAP_DP * (s.md - 800) + CAP_HW * 500 + CAP_DC * 300)
-        stb = rceil(vstr / SPR)
+        stb = rnear(vstr / SPR)
         kmwx = s.omw + s.sidpp / (0.052 * s.tvd)
-        kmw = ceil10(kmwx)
+        kmw = next10(kmwx)
         icp = s.scr + s.sidpp
         fcp = s.scr * kmw / s.omw
         checks = [
@@ -140,7 +150,7 @@ class Scenario:
             ("Kill Sheet", "Initial circulating pressure (ICP)", icp, 1e-9),
             ("Kill Sheet", "Final circulating pressure (FCP)", fcp, 1e-6),
             ("Kill Sheet", "MAASP (initial, with current mud)",
-             rceil((s.lot - s.omw) * 0.052 * s.shoe_tvd), 1e-9),
+             rfloor((math.floor(round(s.lot * 10, 6)) / 10 - s.omw) * 0.052 * s.shoe_tvd), 1e-9),
             ("Kill Sheet", "Formation pressure",
              s.sidpp + 0.052 * s.omw * s.tvd, 1e-6),
             ("Kill Sheet", "Pressure drop per 100 strokes (vertical well)",
