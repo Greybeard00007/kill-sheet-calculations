@@ -64,8 +64,7 @@ is the strongest part of the project.
 
 The later additions - the Excel suite (October 20, 2026) and the `v1.5` / `v1.6`
 modules (October 22) - came in two large AI-assisted commits and have not had the same
-step-by-step checking. Their state after
-the December 2026 audit:
+step-by-step checking. Their state after the December 2026 audit:
 
 | Module | State |
 | --- | --- |
@@ -76,11 +75,11 @@ the December 2026 audit:
 | `si` | Native metric rounding (kg/m³ up to the next 10); hand-worked tests (N3) |
 | `tripping` | Unfilled-hole level drop uses casing capacity less pipe displacement (N4) |
 | `hydraulics` | Bit hydraulics and annular loss hand-worked; warns when annular flow is turbulent (N5) |
-| `gas_migration` | **Known wrong**: the Harmathy rise velocity is about 2.4 times too slow (audit M2, open) |
-| `cementing` | **Known wrong**: plug displacement does not subtract the spacer behind (M3, open) |
-| `simulator` | **Known limitation**: the method is a label only; the step-down is linear (M4, open) |
+| `gas_migration` | Harmathy rise velocity with g_c, matches a hand-worked SI value; Hasan & Kabir inclination (audit fix M2) |
+| `cementing` | Plug displacement subtracts the spacer behind; hand-worked test (M3) |
+| `simulator` | Runs on the kill sheet's own kill plot for its method; BHP and shoe follow the choke the crew holds; tested on all 12 kill sheet example wells (M4) |
 | `subsea`, `export` | Not hand-checked yet |
-| Excel suite (`suite/`) | **Known wrong**: MAASP rounds up instead of down (M1, open); the two affected spot checks are tracked as expected failures |
+| Excel suite (`suite/`) | Rounds like the engine (MAASP down, KMW to the next 0.1, strokes nearest), checked against `killsheet.formulas` (M1). The other sheets are formula-checked (`verify.py`, spot checks, 10 stress wells) but not all hand-worked |
 
 The hand-worked values in the audit fixes were worked by the AI-assisted session and
 are waiting for Kirk's review.
@@ -888,7 +887,7 @@ versions in `uv.lock`. The badge at the top of this page shows whether they're p
 
 ```bash
 uv sync --extra dev --extra suite --extra verify    # or: pip install -e ".[dev,suite,verify]"
-pytest                                              # 765 tests (2 expected failures: audit M1)
+pytest                                              # 790 tests
 pytest --nbmake notebooks
 ```
 

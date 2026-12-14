@@ -225,11 +225,15 @@ Equivalent Circulating Density ($\text{ECD} = \text{MW} + \frac{\Delta P_{\text{
 
 ## 11. `killsheet.simulator`
 
-Step-by-step well kill execution simulator.
+Rig-floor kill simulator that runs on the kill sheet (no targets of its own).
 
-### `WellKillSimulator(...)`
-Simulates Wait & Weight or Driller's Method circulating out kicks.
-- `step(delta_strokes: int, choke_psi: Optional[float] = None) -> dict`: Advance pumped strokes, evaluate mud fronts, BHP balance, and casing seat integrity.
+### `WellKillSimulator(well, method=None)`
+`well` is the input dict of `kill_sheet()` (an example file's `WELL`, Driller's or Wait and
+Weight, with `pit_gain_bbl`). Target drill pipe and expected casing pressure come from the
+sheet's kill plot for its method. BHP = Pf + SF + (choke - expected casing). Shoe pressure =
+choke + the mud column above the shoe, kill mud front tracked through the annulus by strokes.
+- `step(delta_strokes: int, choke_psi: Optional[float] = None) -> dict`: Pump; `choke_psi` is the
+  casing pressure the crew holds (default: the forecast).
 - `render_dashboard(latest_step: dict) -> str`: Renders an ASCII rig floor console display.
 
 ---

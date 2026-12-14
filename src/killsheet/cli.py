@@ -4,51 +4,66 @@ import argparse
 
 from killsheet import __version__
 from killsheet.kick_tolerance import kick_tolerance_summary
+from killsheet.kill_sheet import DRILLERS, WAIT_AND_WEIGHT
 from killsheet.simulator import WellKillSimulator
 from killsheet.subsea import subsea_kill_summary
 from killsheet.tripping import trip_slug_summary
 
 
+def _load_well(path):
+    """The WELL dict of an example file such as examples/example_well.py."""
+    import importlib.util
+    import os
+    import sys
+
+    folder = os.path.dirname(os.path.abspath(path))   # examples import kill_sheet_printer beside them
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
+    spec = importlib.util.spec_from_file_location("simulated_well", path)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"Can't load {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.WELL
+
+
 def cmd_simulate(args):
-    """Run interactive or automated well kill simulation."""
-    sim = WellKillSimulator(
-        method=args.method,
-        bit_tvd_ft=args.tvd,
-        shoe_tvd_ft=args.shoe_tvd,
-        original_mud_weight_ppg=args.omw,
-        lot_mud_weight_ppg=args.lot,
-        sidpp_psi=args.sidpp,
-        sicp_psi=args.sicp,
-        scr_pressure_psi=args.scr,
-        surface_to_bit_strokes=args.s2b,
-        bit_to_shoe_strokes=args.b2shoe,
-        bit_to_surface_strokes=args.b2s,
-    )
+    """Run the rig-floor simulator on an example well's kill sheet."""
+    method = {"drillers": DRILLERS, "wait-and-weight": WAIT_AND_WEIGHT}.get(args.method)
+    try:
+        sim = WellKillSimulator(_load_well(args.well), method=method)
+    except (ValueError, FileNotFoundError) as error:
+        raise SystemExit(f"Can't simulate {args.well}: {error}") from error
+    except TypeError as error:
+        raise SystemExit(f"Can't simulate {args.well}: the simulator needs a Driller's or Wait and "
+                         f"Weight kill sheet well ({error})") from error
 
     if args.interactive:
-        print("Starting interactive Well Control Simulator. Type 'quit' or 'q' to exit.")
-        res = sim.step(0)
-        print(sim.render_dashboard(res))
-        while sim.cumulative_strokes < sim.b2s_stk + sim.s2b_stk:
+        print("Rig-floor kill simulator. Enter strokes to pump, optionally followed by the choke "
+              "pressure to hold (e.g. '200' or '200 650'). 'q' quits.")
+        print(sim.render_dashboard(sim.step(0)))
+        while sim.cumulative_strokes < sim.total_strokes:
             try:
-                user_in = input("\nEnter strokes to pump [e.g. 100] (or 'q' to quit): ").strip()
-                if user_in.lower() in ("q", "quit", "exit"):
-                    break
-                delta = int(user_in) if user_in else 100
-                res = sim.step(delta)
-                print(sim.render_dashboard(res))
-            except (ValueError, EOFError, KeyboardInterrupt):
+                parts = input("\nstrokes [choke psi]: ").strip().split()
+            except (EOFError, KeyboardInterrupt):
                 break
-        print("Simulation session terminated.")
+            if parts and parts[0].lower() in ("q", "quit", "exit"):
+                break
+            try:
+                delta = int(parts[0]) if parts else 100
+                choke = float(parts[1]) if len(parts) > 1 else None
+            except ValueError:
+                print("Enter a whole number of strokes, and optionally a choke pressure.")
+                continue
+            print(sim.render_dashboard(sim.step(delta, choke)))
+        print("Simulation ended.")
     else:
-        # Automated demonstration stepping
-        print(f"AUTOMATED WELL KILL SIMULATION ({args.method.upper()})")
-        res = sim.step(0)
-        print(sim.render_dashboard(res))
-        for step_strokes in (int(args.s2b / 2), int(args.s2b / 2), int(args.b2shoe), int(args.b2s - args.b2shoe)):
-            if step_strokes > 0:
-                res = sim.step(step_strokes)
-                print(sim.render_dashboard(res))
+        print(f"KILL SIMULATION ({sim.method}) - choke held on the forecast")
+        last = 0
+        for point in sim.points:
+            if point["strokes"] > last:
+                print(sim.render_dashboard(sim.step(point["strokes"] - last)))
+                last = point["strokes"]
 
 
 def cmd_subsea(args):
@@ -171,19 +186,12 @@ def build_parser():
     kt_p.set_defaults(func=cmd_kick_tolerance)
 
     # Simulator command
-    sim_p = subparsers.add_parser("simulate", help="Interactive or automated well kill step-by-step simulator")
-    sim_p.add_argument("--method", default="Wait and Weight", choices=["Wait and Weight", "Drillers"], help="Well kill method")
-    sim_p.add_argument("--tvd", type=float, default=10000, help="Total vertical depth (ft)")
-    sim_p.add_argument("--shoe-tvd", type=float, default=7000, help="Casing shoe TVD (ft)")
-    sim_p.add_argument("--omw", type=float, default=10.0, help="Original mud weight (ppg)")
-    sim_p.add_argument("--lot", type=float, default=14.0, help="Shoe LOT (ppg EMW)")
-    sim_p.add_argument("--sidpp", type=float, default=500, help="SIDPP (psi)")
-    sim_p.add_argument("--sicp", type=float, default=700, help="SICP (psi)")
-    sim_p.add_argument("--scr", type=float, default=350, help="SCR pressure (psi)")
-    sim_p.add_argument("--s2b", type=int, default=1200, help="Surface-to-bit strokes")
-    sim_p.add_argument("--b2shoe", type=int, default=2000, help="Bit-to-shoe strokes")
-    sim_p.add_argument("--b2s", type=int, default=3500, help="Bit-to-surface strokes")
-    sim_p.add_argument("--interactive", action="store_true", help="Launch interactive step console")
+    sim_p = subparsers.add_parser("simulate", help="Rig-floor kill simulator on an example well's kill sheet")
+    sim_p.add_argument("--well", default="examples/example_well.py",
+                       help="Example file with a WELL dict (Driller's or Wait and Weight, with a pit gain)")
+    sim_p.add_argument("--method", default=None, choices=["drillers", "wait-and-weight"],
+                       help="Override the well's method")
+    sim_p.add_argument("--interactive", action="store_true", help="Pump and set the choke step by step")
     sim_p.set_defaults(func=cmd_simulate)
 
     return parser

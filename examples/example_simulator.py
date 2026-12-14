@@ -1,53 +1,31 @@
-"""Well control step-by-step simulator demonstration example.
+"""Rig-floor kill simulator on the baseline well (example_well.py).
 
-Demonstrates:
-  - Wait & Weight well kill procedure execution
-  - Real-time tracking of kill mud front progression
-  - Drill pipe pressure step-down schedule compliance
-  - Dynamic casing shoe pressure monitoring against MAASP
-  - Bottomhole pressure balance vs formation pore pressure
+Runs the Wait and Weight kill on the forecast choke, then shows what happens if
+the crew holds SICP on the choke all the way instead of letting it fall as the
+kill mud comes up the annulus.
 
 Run with:  python examples/example_simulator.py
 """
 
+from example_well import WELL
+
+from killsheet.kill_sheet import WAIT_AND_WEIGHT
 from killsheet.simulator import WellKillSimulator
 
 
 def run_example():
-    sim = WellKillSimulator(
-        method="Wait and Weight",
-        bit_tvd_ft=10_000.0,
-        shoe_tvd_ft=7_000.0,
-        original_mud_weight_ppg=10.0,
-        lot_mud_weight_ppg=14.0,
-        sidpp_psi=500.0,
-        sicp_psi=700.0,
-        scr_pressure_psi=350.0,
-        surface_to_bit_strokes=1200,
-        bit_to_shoe_strokes=2000,
-        bit_to_surface_strokes=3500,
-    )
+    sim = WellKillSimulator(WELL, method=WAIT_AND_WEIGHT)
+    print("RIG-FLOOR KILL SIMULATION - choke held on the forecast")
+    last = 0
+    for point in sim.points:
+        if point["strokes"] > last:
+            print(sim.render_dashboard(sim.step(point["strokes"] - last)))
+            last = point["strokes"]
 
-    print("STARTING RIG-FLOOR WELL KILL SIMULATION RUN")
-    # Initial state
-    res = sim.step(0)
-    print(sim.render_dashboard(res))
-
-    # Advance to half drillstring
-    res = sim.step(600)
-    print(sim.render_dashboard(res))
-
-    # Kill mud reaches bit
-    res = sim.step(600)
-    print(sim.render_dashboard(res))
-
-    # Kill mud reaches casing shoe
-    res = sim.step(2000)
-    print(sim.render_dashboard(res))
-
-    # Well completely circulated to kill mud
-    res = sim.step(1500)
-    print(sim.render_dashboard(res))
+    held = WellKillSimulator(WELL, method=WAIT_AND_WEIGHT)
+    sicp_plus_sf = WELL["sicp_psi"] + WELL["safety_margin_psi"]
+    print(f"\nSAME KILL - choke held at SICP + SF ({sicp_plus_sf} psi) the whole way")
+    print(held.render_dashboard(held.step(held.total_strokes, choke_psi=sicp_plus_sf)))
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Fixes from the December 2026 audit (SHOULD FIX S1-S7 and NICE TO HAVE N1-N7). The
-MUST FIX items M1-M5 are still open; see the status table in the README.
+Fixes from the December 2026 audit (SHOULD FIX S1-S7, NICE TO HAVE N1-N7 and MUST FIX). The
+MUST FIX items M1-M4 are fixed too; M5 (GitHub Pages) is a repo setting.
 
 ### Changed
 - **Kick tolerance:** shoe case and bottom (BHA) case, the smaller governs; the inverse
@@ -24,6 +24,10 @@ MUST FIX items M1-M5 are still open; see the status table in the README.
   2.38 times too slow (878 instead of 2,090 ft/hr in 12 ppg mud); the made-up
   "Zukoski" inclination factor is replaced by Hasan & Kabir, applied as a vertical rate;
   a horizontal hole gives no arrival time instead of a fake one.
+- **Rig simulator (audit M4):** rebuilt on the kill sheet: targets from the kill plot
+  for the chosen method (it was a W&W straight line for both), BHP = Pf + SF + choke error
+  (it used to flag a correct kill as underbalanced), and the shoe column changes as the
+  kill mud front passes it. `killsheet simulate --well examples/<well>.py`.
 - **Cement plug (audit M3):** the mud displacement subtracts the spacer behind the
   cement (126.4 bbl, not 135.3, on the test plug), as the Excel sheet already did.
 - **Excel suite (audit M1):** MAASP and other maximum allowable pressures round down,
