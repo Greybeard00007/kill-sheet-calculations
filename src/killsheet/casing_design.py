@@ -207,9 +207,10 @@ def derated_collapse_pressure_psi(
     if cross_section_sq_in <= 0:
         raise ValueError("Cross-sectional area must be positive.")
     if od_in is not None and id_in is not None:
-        return tension_derated_collapse_psi(
+        derated: int = tension_derated_collapse_psi(
             od_in, id_in, yield_strength_psi, axial_tensile_load_lbf, nominal_collapse_psi
         )["derated_collapse_psi"]
+        return derated
 
     sigma_axial = max(0.0, axial_tensile_load_lbf / cross_section_sq_in)
     y_pa = biaxial_yield_strength_derating(yield_strength_psi, sigma_axial)

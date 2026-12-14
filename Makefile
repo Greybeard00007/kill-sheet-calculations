@@ -21,10 +21,11 @@ build-site:
 > python web/build_site.py
 
 lint:
-> ruff check src tests
+> ruff check .
+> mypy src
 
 fmt:
-> ruff check --fix src tests
+> ruff check --fix .
 
 security:
 > gitleaks detect --source . --redact -v

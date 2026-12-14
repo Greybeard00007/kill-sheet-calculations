@@ -22,7 +22,7 @@ to the nearest EVEN number (894.5 -> 894), which is not academic rounding.
 import math
 
 
-def round_up_to_next_tenth(value):
+def round_up_to_next_tenth(value: float) -> float:
     """Round UP to the NEXT 0.1, even if the value is already exact.
 
     Examples: 10.73 -> 10.8, 10.81 -> 10.9, 10.80 -> 10.9.
@@ -33,7 +33,7 @@ def round_up_to_next_tenth(value):
     return (math.floor(round(value * 10, 6)) + 1) / 10
 
 
-def round_down_to_tenth(value):
+def round_down_to_tenth(value: float) -> float:
     """Round DOWN to the previous 0.1 (e.g. 14.39 -> 14.3, 14.30 -> 14.3).
 
     Used for max allowable mud weight.
@@ -41,7 +41,7 @@ def round_down_to_tenth(value):
     return math.floor(round(value * 10, 6)) / 10
 
 
-def round_to_tenth(value):
+def round_to_tenth(value: float) -> float:
     """Round to the NEAREST 0.1, with .05 always going up (188.68 -> 188.7).
 
     Used for volumes (bbl).
@@ -49,17 +49,17 @@ def round_to_tenth(value):
     return math.floor(round(value * 10, 6) + 0.5) / 10
 
 
-def round_to_hundredth(value):
+def round_to_hundredth(value: float) -> float:
     """Round to the NEAREST 0.01, with .005 always going up (10.286 -> 10.29)."""
     return math.floor(round(value * 100, 6) + 0.5) / 100
 
 
-def round_to_thousandth(value):
+def round_to_thousandth(value: float) -> float:
     """Round to the NEAREST 0.001, with .0005 always going up (0.1235 -> 0.124)."""
     return math.floor(round(value * 1000, 6) + 0.5) / 1000
 
 
-def round_to_4_places(value):
+def round_to_4_places(value: float) -> float:
     """Round to the NEAREST 0.0001, with .00005 always going up (0.046365 -> 0.0464).
 
     Used for capacities (bbl/ft) and gradients (psi/ft), per the IADC table.
@@ -67,7 +67,7 @@ def round_to_4_places(value):
     return math.floor(round(value * 10_000, 6) + 0.5) / 10_000
 
 
-def round_to_whole_number(value):
+def round_to_whole_number(value: float) -> int:
     """Round to the NEAREST whole number, with .5 always going up (895.5 -> 896).
 
     Used for pressures (psi) and strokes.
@@ -75,7 +75,7 @@ def round_to_whole_number(value):
     return math.floor(round(value, 6) + 0.5)
 
 
-def round_down_to_whole_number(value):
+def round_down_to_whole_number(value: float) -> int:
     """Round DOWN to the previous whole number (e.g. 1497.6 -> 1497).
 
     Used for MAASP and the pressure reduction schedule.
@@ -90,7 +90,7 @@ def round_down_to_whole_number(value):
 #   other pressures to the NEAREST kPa (.5 up).
 # ---------------------------------------------------------------------------
 
-def round_up_to_next_ten(value):
+def round_up_to_next_ten(value: float) -> int:
     """Round UP to the NEXT multiple of 10, even if already exact (1376.5 -> 1380, 1380 -> 1390).
 
     Used for kill mud weight in kg/m3 - the metric form of the 0.1 ppg rule.
@@ -98,7 +98,7 @@ def round_up_to_next_ten(value):
     return (math.floor(round(value / 10, 6)) + 1) * 10
 
 
-def round_down_to_ten(value):
+def round_down_to_ten(value: float) -> int:
     """Round DOWN to the previous multiple of 10 (1754.7 -> 1750).
 
     Used for max allowable mud weight in kg/m3.

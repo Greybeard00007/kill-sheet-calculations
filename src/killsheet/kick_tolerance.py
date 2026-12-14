@@ -193,10 +193,11 @@ def kick_tolerance_bbl(mud_weight_ppg: float, tvd_ft: float, shoe_tvd_ft: float,
 
     Rounded DOWN to 0.1 bbl. See kick_tolerance_cases() for both cases.
     """
-    return kick_tolerance_cases(
+    kick_tolerance: float = kick_tolerance_cases(
         mud_weight_ppg, tvd_ft, shoe_tvd_ft, lot_emw_ppg, sidpp_psi, annular_capacity_bbl_per_ft,
         gas_gradient_psi_per_ft, bha_annular_capacity_bbl_per_ft, bha_length_ft,
     )["kick_tolerance_bbl"]
+    return kick_tolerance
 
 
 def required_shoe_lot_ppg(target_kick_volume_bbl: float, mud_weight_ppg: float,

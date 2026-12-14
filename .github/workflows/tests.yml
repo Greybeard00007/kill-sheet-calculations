@@ -26,6 +26,11 @@ jobs:
       - name: Install the calculator, suite and verification dependencies, and pytest
         run: pip install -e ".[dev,suite,verify]" nbmake
 
+      - name: Lint and type-check
+        run: |
+          ruff check .
+          mypy src
+
       - name: Run the tests (including the workbook spot checks, recalculated with formulas)
         run: pytest -v
 
