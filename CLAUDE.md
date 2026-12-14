@@ -46,8 +46,8 @@ baseline must keep working and keep its tests.
 - That process covers the kill sheet core, v0.1 to v1.4 (October 6-11, 2026).
 - The Excel suite (October 20) and the v1.5 / v1.6 modules (October 22) came in two
   large AI-assisted commits without that step-by-step checking. The December 2026 audit
-  fixed several of them and added hand-worked tests, still waiting for Kirk's review;
-  known open issues (audit M1-M4) are listed in the README status table.
+  fixed them (M1-M4 and the rest) with hand-worked tests, which Kirk reviewed on
+  2026-12-14; the README status table says what is checked.
 - Related repos with overlapping code: `wellcontrol` and `5kr-kill-sheet`. Which engine
   is canonical is Kirk's call and not decided yet - don't merge or copy between them
   without asking.

@@ -29,9 +29,8 @@ formulas.** The first load takes a few seconds.
 - **Print kill sheet** prints it on paper. A link ending `#wait_and_weight_well` opens a
   chosen well.
 
-The page publishes to GitHub Pages at
-`https://greybeard00007.github.io/kill-sheet-calculations/` once Pages is switched on
-for this repo (it isn't yet). Until then, run it locally:
+**[Open the web page](https://greybeard00007.github.io/kill-sheet-calculations/)** - it is
+published by GitHub Actions after the tests pass on main. To run it locally:
 
 ```bash
 python web/build_site.py
@@ -82,7 +81,7 @@ step-by-step checking. Their state after the December 2026 audit:
 | Excel suite (`suite/`) | Rounds like the engine (MAASP down, KMW to the next 0.1, strokes nearest), checked against `killsheet.formulas` (M1). The other sheets are formula-checked (`verify.py`, spot checks, 10 stress wells) but not all hand-worked |
 
 The hand-worked values in the audit fixes were worked by the AI-assisted session and
-are waiting for Kirk's review.
+reviewed by Kirk on 2026-12-14.
 
 ## The Excel suite (`suite/`)
 
@@ -792,7 +791,7 @@ deviated/horizontal untapered, deviated/horizontal tapered.
 - [x] Kill plot for deviated and horizontal wells (**v1.2**)
 - [x] Volumetric plot, and a schematic for volumetric sheets (**v1.3**)
 - [x] Bullheading and reverse circulation on the web page (**v1.4**)
-- [ ] Switch on GitHub Pages so the page is live
+- [x] GitHub Pages switched on (2026-12-14)
 
 ### Subsea BOP stack
 
