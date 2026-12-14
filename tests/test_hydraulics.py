@@ -3,6 +3,7 @@
 import pytest
 
 from killsheet.hydraulics import (
+    annular_flow_regime,
     annular_pressure_loss_psi,
     bit_hydraulic_horsepower,
     bit_hydraulics_report,
@@ -84,3 +85,22 @@ def test_bit_hydraulics_report():
     assert report["hydraulic_horsepower_hhp"] > 0
     assert report["hsi_hp_per_sq_in"] > 0
     assert report["jet_impact_force_lbf"] > 0
+
+
+def test_annular_flow_regime_laminar_hand_check():
+    # 12 ppg, PV 25, YP 15, 400 gpm, 8-1/2" x 5":
+    # V = 24.5 x 400 / (72.25 - 25) = 207.4 ft/min = 3.457 ft/s
+    # mu_a = 25 + 5 x 15 x 3.5 / 3.457 = 100.9 cP
+    # N_Re = 757 x 12 x 3.457 x 0.816 x 3.5 / 100.9 = 888 -> laminar
+    r = annular_flow_regime(12.0, 25.0, 15.0, 400.0, 8.5, 5.0)
+    assert r["annular_velocity_ft_per_min"] == 207.4
+    assert r["apparent_viscosity_cp"] == 100.9
+    assert r["reynolds_number"] == 888
+    assert r["regime"] == "laminar"
+
+
+def test_turbulent_annulus_warns():
+    # Brine-like fluid, PV 1, YP 0: N_Re about 67,000
+    assert annular_flow_regime(9.0, 1.0, 0.0, 400.0, 8.5, 5.0)["regime"] == "turbulent"
+    with pytest.warns(RuntimeWarning, match="turbulent"):
+        annular_pressure_loss_psi(9.0, 1.0, 0.0, 400.0, 8.5, 5.0, 10_000)
