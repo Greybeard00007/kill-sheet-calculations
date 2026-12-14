@@ -233,7 +233,7 @@
               <option value="Q-125">Q-125 (125k psi)</option>
             </select>
           </div>
-          <div><label>Nominal Collapse (psi)</label><input id="cs-col" type="number" value="3090"></div>
+          <div><label>Nominal Collapse (psi, blank = API 5C3)</label><input id="cs-col" type="number" value="3090"></div>
           <div><label>Axial Tension Load (lbf)</label><input id="cs-ten" type="number" value="220000"></div>
           <div><label>Anticipated SICP (psi)</label><input id="cs-sicp" type="number" value="1800"></div>
           <div><label>External Collapse Load (psi)</label><input id="cs-ext" type="number" value="2100"></div>
@@ -1121,7 +1121,7 @@
         od_in: parseFloat(document.getElementById("cs-od").value),
         id_in: parseFloat(document.getElementById("cs-id").value),
         casing_grade: document.getElementById("cs-grade").value,
-        nominal_collapse_psi: parseFloat(document.getElementById("cs-col").value),
+        nominal_collapse_psi: document.getElementById("cs-col").value === "" ? null : parseFloat(document.getElementById("cs-col").value),
         hanging_weight_lbf: parseFloat(document.getElementById("cs-ten").value),
         anticipated_surface_sicp_psi: parseFloat(document.getElementById("cs-sicp").value),
         external_fluid_collapse_psi: parseFloat(document.getElementById("cs-ext").value),
@@ -1133,7 +1133,9 @@
       const r = res.result;
       box.textContent = `API Burst Rating (0.875): ${int(r.api_burst_rating_psi)} psi | SF: ${r.burst_safety_factor} (${r.burst_integrity_ok ? 'PASS' : 'FAIL'})\n` +
                         `Nominal Collapse: ${int(r.nominal_collapse_psi)} psi\n` +
-                        `Tension-Derated Collapse: ${int(r.tension_derated_collapse_psi)} psi | SF: ${r.collapse_safety_factor} (${r.collapse_integrity_ok ? 'PASS' : 'FAIL'})`;
+                        `API 5C3 Collapse: ${int(r.api_5c3_collapse_psi)} psi (${r.collapse_regime} regime)\n` +
+                        `Tension-Derated Collapse: ${int(r.tension_derated_collapse_psi)} psi | SF: ${r.collapse_safety_factor} (${r.collapse_integrity_ok ? 'PASS' : 'FAIL'})\n` +
+                        `von Mises at top joint: ${int(r.von_mises_stress_psi)} psi | SF: ${r.von_mises_safety_factor} (${r.von_mises_ok ? 'PASS' : 'FAIL'}, min 1.25)`;
     });
 
     document.getElementById("btn-calc-cement").addEventListener("click", async () => {
