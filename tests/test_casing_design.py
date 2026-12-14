@@ -4,10 +4,10 @@ import pytest
 
 from killsheet.casing_design import (
     api_burst_pressure_psi,
+    api_collapse_pressure,
     biaxial_yield_strength_derating,
     derated_collapse_pressure_psi,
     evaluate_casing_well_control_integrity,
-    api_collapse_pressure,
     pipe_cross_section_sq_in,
     pipe_wall_thickness_in,
     tension_derated_collapse_psi,
