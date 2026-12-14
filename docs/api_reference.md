@@ -116,14 +116,17 @@ Fluid level drop (ft) if hole is pulled without filling.
 
 ## 6. `killsheet.si`
 
-Dual-unit SI metric API wrapper.
+SI metric functions. The single formulas work natively in SI, P (kPa) = 0.00981 x kg/m3 x m,
+with metric rounding: KMW up to the next 10 kg/m3, MAMW down to 10 kg/m3, MAASP down to
+whole kPa, ICP and FCP to the nearest kPa.
 
-- `kill_mud_weight_si(sidpp_kpa, tvd_m, original_mud_weight_kg_m3) -> float`
-- `icp_si(sidpp_kpa, scr_pressure_kpa) -> float`
-- `fcp_si(scr_pressure_kpa, kill_mud_weight_kg_m3, original_mud_weight_kg_m3) -> float`
-- `mamw_si(lot_pressure_kpa, shoe_tvd_m, test_mud_weight_kg_m3) -> float`
+- `kill_mud_weight_si(sidpp_kpa, tvd_m, original_mud_weight_kg_m3) -> int`
+- `icp_si(sidpp_kpa, scr_pressure_kpa) -> int`
+- `fcp_si(scr_pressure_kpa, kill_mud_weight_kg_m3, original_mud_weight_kg_m3) -> int`
+- `mamw_si(lot_pressure_kpa, shoe_tvd_m, test_mud_weight_kg_m3) -> int`
 - `maasp_si(max_allowable_mud_weight_kg_m3, current_mud_weight_kg_m3, shoe_tvd_m) -> int`
-- `kill_sheet_si(...) -> dict`
+- `kill_sheet_si(...) -> dict`: the full oilfield sheet on converted inputs, answers
+  converted back (oilfield rounding, so its KMW can differ from `kill_mud_weight_si` by a few kg/m3).
 
 ---
 

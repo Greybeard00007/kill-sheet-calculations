@@ -38,30 +38,34 @@ def test_conversion_helpers_round_trip():
 
 
 def test_si_core_calculations():
-    # Hand-checked baseline vertical well in SI:
-    # OMW = 10.4 ppg = 1246.2 kg/m3
-    # SIDPP = 650 psi = 4481.6 kPa
-    # TVD = 11,500 ft = 3505.2 m
-    # KMW in field units is 11.5 ppg = 1378.0 kg/m3
-    kmw_si = kill_mud_weight_si(sidpp_kpa=4481.6, tvd_m=3505.2, original_mud_weight_kg_m3=1246.2)
-    assert kmw_si == 1378.0
+    # Baseline vertical well worked by hand in SI, P (kPa) = 0.00981 x kg/m3 x m:
+    # OMW 1246.2 kg/m3 (10.4 ppg), SIDPP 4481.6 kPa (650 psi), TVD 3505.2 m (11,500 ft)
+    # KMW = 1246.2 + 4481.6 / (0.00981 x 3505.2) = 1376.53 -> UP to the next 10 = 1380 kg/m3
+    assert kill_mud_weight_si(sidpp_kpa=4481.6, tvd_m=3505.2, original_mud_weight_kg_m3=1246.2) == 1380
+    # An exact multiple of 10 still goes up (the metric form of the 0.1 ppg rule):
+    # 1200 + 2943 / (0.00981 x 3000) = 1300.0 -> 1310
+    assert kill_mud_weight_si(sidpp_kpa=2943.0, tvd_m=3000.0, original_mud_weight_kg_m3=1200.0) == 1310
 
-    # ICP: SIDPP 4481.6 kPa + SCR 5171.1 kPa (750 psi) = 9652.7 kPa
-    assert icp_si(4481.6, 5171.1) == 9652.7
+    # ICP: 4481.6 + 5171.1 = 9652.7 -> 9653 kPa
+    assert icp_si(4481.6, 5171.1) == 9653
 
-    # FCP: 5171.1 x (1378.0 / 1246.2) = 5718.1 kPa (approx 829 psi = 5715 kPa)
-    fcp = fcp_si(5171.1, 1378.0, 1246.2)
-    assert round(fcp, 0) == 5718.0
+    # FCP: 5171.1 x 1380 / 1246.2 = 5726.3 -> 5726 kPa
+    assert fcp_si(5171.1, 1380, 1246.2) == 5726
 
-    # MAMW & MAASP
-    # LOT = 1350 psi = 9307.9 kPa, Shoe TVD = 5150 ft = 1569.7 m, Test MW = 9.6 ppg = 1150.3 kg/m3
-    # MAMW field is 14.6 ppg = 1749.5 kg/m3
-    mamw = max_allowable_mud_weight_si(9307.9, 1569.7, 1150.3)
-    assert mamw == 1749.5
+    # MAMW: 1150.3 + 9307.9 / (0.00981 x 1569.7) = 1754.76 -> DOWN to 1750 kg/m3
+    assert max_allowable_mud_weight_si(9307.9, 1569.7, 1150.3) == 1750
 
-    # MAASP = (14.6 - 10.4) x 0.052 x 5150 = 1124 psi = 7749.7 kPa -> 7750 kPa
-    maasp = maasp_si(1749.5, 1246.2, 1569.7)
-    assert abs(maasp - 7750) <= 2
+    # MAASP: (1750 - 1246.2) x 0.00981 x 1569.7 = 7757.89 -> DOWN to 7757 kPa
+    assert maasp_si(1750, 1246.2, 1569.7) == 7757
+
+
+def test_rounding_helpers_for_si():
+    from killsheet.rounding import round_down_to_ten, round_up_to_next_ten
+    assert round_up_to_next_ten(1376.53) == 1380
+    assert round_up_to_next_ten(1380.0) == 1390
+    assert round_up_to_next_ten(1379.9999999) == 1390     # tidied to 1380 first, then up
+    assert round_down_to_ten(1754.76) == 1750
+    assert round_down_to_ten(1750.0) == 1750
 
 
 def test_kill_sheet_si_wrapper():

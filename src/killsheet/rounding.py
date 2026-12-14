@@ -81,3 +81,26 @@ def round_down_to_whole_number(value):
     Used for MAASP and the pressure reduction schedule.
     """
     return math.floor(round(value, 6))
+
+
+# ---------------------------------------------------------------------------
+# SI (metric) kill sheet rounding. Same three rules, metric steps:
+#   kill mud weight UP to the NEXT 10 kg/m3 (exact values still go up),
+#   max allowable mud weight DOWN to 10 kg/m3, MAASP DOWN to whole kPa,
+#   other pressures to the NEAREST kPa (.5 up).
+# ---------------------------------------------------------------------------
+
+def round_up_to_next_ten(value):
+    """Round UP to the NEXT multiple of 10, even if already exact (1376.5 -> 1380, 1380 -> 1390).
+
+    Used for kill mud weight in kg/m3 - the metric form of the 0.1 ppg rule.
+    """
+    return (math.floor(round(value / 10, 6)) + 1) * 10
+
+
+def round_down_to_ten(value):
+    """Round DOWN to the previous multiple of 10 (1754.7 -> 1750).
+
+    Used for max allowable mud weight in kg/m3.
+    """
+    return math.floor(round(value / 10, 6)) * 10
