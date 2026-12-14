@@ -239,13 +239,22 @@ Simulates Wait & Weight or Driller's Method circulating out kicks.
 Gas percolation rise velocity, bubble slip dynamics, and surface pressure accumulation.
 
 ### `gas_migration_velocity_ft_per_hr(mud_weight_ppg, gas_density_ppg=1.5, surface_tension_dynes_per_cm=30.0, inclination_deg=0.0) -> float`
-Calculates hydrodynamic bubble rise velocity via Harmathy formulation with Zukoski inclination enhancement.
+Vertical (TVD) rise rate of a single gas bubble, ft/hr: Harmathy's terminal velocity
+$1.53\,[g\,g_c(\rho_L-\rho_g)\sigma/\rho_L^2]^{1/4}$ (12 ppg mud: 2,090 ft/hr), times the
+Hasan & Kabir along-hole factor $\sqrt{\cos\theta}\,(1+\sin\theta)^{1.2}$ and $\cos\theta$ for the
+vertical component (45°: ×1.13, 60°: ×0.75, 90°: 0).
+
+### `harmathy_rise_velocity_ft_per_hr(mud_weight_ppg, gas_density_ppg=1.5, surface_tension_dynes_per_cm=30.0) -> float`
+Harmathy velocity in a vertical hole, not rounded.
+
+### `inclination_factor_along_hole(inclination_deg)` / `inclination_factor_vertical(inclination_deg)`
+The Hasan & Kabir factors above.
 
 ### `pressure_buildup_rate_psi_per_hr(mud_weight_ppg, migration_velocity_ft_per_hr=1000.0) -> int`
 Shut-in casing pressure rise rate ($\frac{dP}{dt} = 0.052 \times \text{MW} \times v_{\text{rise}}$).
 
 ### `evaluate_gas_migration(...) -> dict`
-Evaluates percolation velocity, pressure buildup rate, time to casing shoe, and time to surface BOP stack.
+Evaluates percolation velocity, pressure buildup rate, time to casing shoe, and time to surface BOP stack. In a horizontal hole the times are `None`, with a `note`.
 
 ---
 

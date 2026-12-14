@@ -20,6 +20,12 @@ MUST FIX items M1-M5 are still open; see the status table in the README.
 - **SI:** native metric rounding instead of rounding converted oilfield values.
 - **Tripping:** unfilled-hole level drop uses casing capacity less pipe displacement.
 - **Hydraulics:** warns when the annular flow is turbulent (Bingham model invalid).
+- **Gas migration (audit M2):** the Harmathy rise velocity was missing g_c and was
+  2.38 times too slow (878 instead of 2,090 ft/hr in 12 ppg mud); the made-up
+  "Zukoski" inclination factor is replaced by Hasan & Kabir, applied as a vertical rate;
+  a horizontal hole gives no arrival time instead of a fake one.
+- **Excel suite (audit M1):** MAASP and other maximum allowable pressures round down,
+  kill mud weight to the next 0.1, strokes to the nearest, as in the engine.
 - **Code:** the long sheet builders in `kill_sheet.py` split into helpers (outputs
   unchanged); ruff and mypy clean and run in CI.
 

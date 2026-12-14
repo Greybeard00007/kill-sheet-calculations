@@ -12,17 +12,24 @@ Physical Model:
   During an off-bottom shut-in or lubricate & bleed operation, gas percolates upward
   through the liquid column due to density differential (buoyancy):
     1. Standard Field Rule: V_rise ~ 1,000 ft/hr
-    2. Hydrodynamic Bubble Slip (Harmathy / Hasan-Kabir):
-         V_rise_vert = 1.53 x [ g x (rho_L - rho_g) x sigma / rho_L^2 ]^0.25
-    3. Inclination Factor (Zukoski / Hasan-Kabir):
-         In inclined wellbores, gas migrates along the high side of the borehole
-         with reduced liquid drag, increasing velocity by up to 30-50% around 45°-60°:
-         F_inc = 1.0 + 1.2 x sin(theta) x cos(theta)
+    2. Harmathy (1960) terminal rise velocity of a single bubble, vertical:
+         V_inf = 1.53 x [ g x g_c x (rho_L - rho_g) x sigma / rho_L^2 ]^0.25
+       with rho in lbm/ft3 and sigma in lbf/ft, g_c = 32.174 lbm.ft/(lbf.s2) is needed
+       to make the units ft/s. (In SI: 1.53 x [g (rho_L - rho_g) sigma / rho_L^2]^0.25,
+       rho in kg/m3, sigma in N/m.)
+    3. Inclination, Hasan & Kabir (1988): the rise velocity ALONG the hole is
+         V_along = V_inf x sqrt(cos theta) x (1 + sin theta)^1.2
+       (faster than vertical up to about 50-60°, zero when horizontal). The vertical
+       (TVD) rate, which sets the pressure rise and the arrival times, is
+         V_vertical = V_along x cos theta
+       That is still faster than vertical up to about 45° (x1.13) and slower beyond
+       (60°: x0.75). A planning estimate for one bubble: real kicks rise at rates that
+       depend on gas fraction, mud rheology and pipe eccentricity.
     4. Shut-in Casing Pressure Accumulation Rate:
-         dP/dt = 0.052 x Mud_Weight_ppg x V_rise  [psi/hr]
+         dP/dt = 0.052 x Mud_Weight_ppg x V_vertical  [psi/hr]
     5. Arrival Times:
-         T_shoe = (Bit_TVD - Shoe_TVD) / V_rise  [hours]
-         T_surface = Bit_TVD / V_rise            [hours]
+         T_shoe = (Bit_TVD - Shoe_TVD) / V_vertical  [hours]
+         T_surface = Bit_TVD / V_vertical            [hours]
 """
 
 import math
@@ -44,7 +51,7 @@ def gas_migration_velocity_ft_per_hr(
     surface_tension_dynes_per_cm: float = 30.0,
     inclination_deg: float = 0.0,
 ) -> float:
-    """Calculates gas bubble rise velocity through drilling mud in ft/hr.
+    """Vertical (TVD) rise rate of a gas bubble through mud, ft/hr (see the module docstring).
 
     Args:
         mud_weight_ppg: Mud weight in ppg.
@@ -53,35 +60,44 @@ def gas_migration_velocity_ft_per_hr(
         inclination_deg: Wellbore inclination angle from vertical (0° to 90°).
 
     Returns:
-        Rise velocity in ft/hr, rounded to 0.1 ft/hr.
+        Vertical rise rate in ft/hr, rounded to 0.1 ft/hr (0 in a horizontal hole).
     """
     if mud_weight_ppg <= gas_density_ppg or gas_density_ppg <= 0:
         raise ValueError("Mud weight must be greater than gas density.")
     if inclination_deg < 0 or inclination_deg > 90:
         raise ValueError(f"Inclination must be between 0° and 90° (got {inclination_deg}°).")
 
-    # Liquid density in lb/cu ft
-    rho_l = mud_weight_ppg * 7.48052
-    rho_g = gas_density_ppg * 7.48052
+    return round_to_tenth(harmathy_rise_velocity_ft_per_hr(mud_weight_ppg, gas_density_ppg,
+                                                           surface_tension_dynes_per_cm)
+                          * inclination_factor_vertical(inclination_deg))
 
-    # Gravity g = 32.174 ft/s^2, surface tension sigma converted to lbf/ft (1 dyne/cm = 6.852e-5 lbf/ft)
-    sigma_lbf_ft = surface_tension_dynes_per_cm * 6.8521766e-5
-    gc = 32.174
 
-    # Harmathy terminal rise velocity in ft/s
-    radicand = (gc * (rho_l - rho_g) * sigma_lbf_ft) / (rho_l ** 2)
-    v_fps = 1.53 * (radicand ** 0.25)
+LB_PER_FT3_PER_PPG = 7.48052          # 1 ppg = 7.48052 lbm/ft3
+LBF_PER_FT_PER_DYNE_PER_CM = 6.8521766e-5
+G_FT_PER_S2 = 32.174                  # gravity
+GC_LBM_FT_PER_LBF_S2 = 32.174         # g_c: converts lbm.ft/s2 to lbf
 
-    # Convert ft/s to ft/hr: 1 ft/s = 3600 ft/hr
-    v_vert_ft_hr = v_fps * 3600.0
 
-    # Apply Zukoski wellbore inclination factor
-    theta_rad = math.radians(inclination_deg)
-    # Gas rise diminishes to 0 as inclination reaches 90° (pure horizontal lateral where gas segregates to roof)
-    f_inc = (1.0 + 1.2 * math.sin(theta_rad) * math.cos(theta_rad)) * math.cos(theta_rad)
+def harmathy_rise_velocity_ft_per_hr(mud_weight_ppg: float, gas_density_ppg: float = 1.5,
+                                     surface_tension_dynes_per_cm: float = 30.0) -> float:
+    """Harmathy terminal rise velocity in a vertical hole, ft/hr (not rounded)."""
+    rho_l = mud_weight_ppg * LB_PER_FT3_PER_PPG
+    rho_g = gas_density_ppg * LB_PER_FT3_PER_PPG
+    sigma = surface_tension_dynes_per_cm * LBF_PER_FT_PER_DYNE_PER_CM
+    radicand = G_FT_PER_S2 * GC_LBM_FT_PER_LBF_S2 * (rho_l - rho_g) * sigma / rho_l ** 2
+    return 1.53 * radicand ** 0.25 * 3600.0
 
-    v_effective = v_vert_ft_hr * max(0.0, f_inc)
-    return round_to_tenth(v_effective)
+
+def inclination_factor_along_hole(inclination_deg: float) -> float:
+    """Hasan & Kabir: rise velocity along the hole / vertical rise velocity."""
+    theta = math.radians(inclination_deg)
+    return math.sqrt(max(0.0, math.cos(theta))) * (1.0 + math.sin(theta)) ** 1.2
+
+
+def inclination_factor_vertical(inclination_deg: float) -> float:
+    """TVD rise rate / vertical-hole rise velocity: the along-hole factor x cos(theta)."""
+    return inclination_factor_along_hole(inclination_deg) * max(0.0, math.cos(math.radians(inclination_deg)))
+
 
 
 def pressure_buildup_rate_psi_per_hr(
@@ -129,9 +145,18 @@ def evaluate_gas_migration(
             mud_weight_ppg=mud_weight_ppg, inclination_deg=inclination_deg
         )
 
-    # Protect against horizontal stall (velocity = 0)
-    if velocity <= 1e-3:
-        velocity = 1.0
+    if velocity < 1.0:      # horizontal: the gas does not rise in TVD
+        return {
+            "migration_velocity_ft_per_hr": velocity,
+            "pressure_rise_rate_psi_per_hr": 0,
+            "time_to_casing_shoe_hr": None,
+            "time_to_casing_shoe_min": None,
+            "time_to_surface_bop_hr": None,
+            "time_to_surface_bop_min": None,
+            "initial_sicp_psi": initial_sicp_psi,
+            "projected_sicp_at_shoe_psi": None,
+            "note": "Horizontal hole: no vertical migration, so no pressure rise or arrival time.",
+        }
 
     dp_dt = pressure_buildup_rate_psi_per_hr(mud_weight_ppg, velocity)
     t_shoe = time_to_depth_hours(bit_tvd_ft - shoe_tvd_ft, velocity)

@@ -5,17 +5,59 @@ import pytest
 from killsheet.gas_migration import (
     evaluate_gas_migration,
     gas_migration_velocity_ft_per_hr,
+    harmathy_rise_velocity_ft_per_hr,
+    inclination_factor_along_hole,
+    inclination_factor_vertical,
     pressure_buildup_rate_psi_per_hr,
     time_to_depth_hours,
 )
 
 
+def test_harmathy_matches_a_hand_worked_si_value():
+    """Audit M2: the oilfield-unit formula needs g x g_c.
+
+    Hand-worked in SI: 12 ppg = 1,437.92 kg/m3, 1.5 ppg gas = 179.74 kg/m3,
+    sigma = 0.030 N/m, g = 9.80665 m/s2:
+    V = 1.53 x [9.80665 x 1,258.18 x 0.030 / 1,437.92^2]^0.25 = 0.17698 m/s
+      = 0.17698 x 3,600 / 0.3048 = 2,090.3 ft/hr.
+    (Without g_c the code gave 877.6 ft/hr - 32.174^0.25 = 2.38 times too slow.)
+    """
+    assert harmathy_rise_velocity_ft_per_hr(12.0) == pytest.approx(2090.3, abs=0.1)
+    assert gas_migration_velocity_ft_per_hr(12.0) == 2090.3
+
+
+def test_inclination_factors_hasan_kabir():
+    # along the hole: sqrt(cos t) x (1 + sin t)^1.2
+    assert inclination_factor_along_hole(0) == 1.0
+    assert inclination_factor_along_hole(45) == pytest.approx(0.84090 * 1.70711 ** 1.2, rel=1e-4)  # 1.5976
+    # vertical rate = along-hole x cos t: faster than vertical at 45 deg, slower at 60
+    assert inclination_factor_vertical(45) == pytest.approx(1.1296, abs=1e-4)
+    assert inclination_factor_vertical(60) == pytest.approx(0.7474, abs=1e-4)
+    assert inclination_factor_vertical(90) == pytest.approx(0.0, abs=1e-6)
+
+
+def test_hand_worked_arrival_times():
+    # 12 ppg, 4,000 ft TVD from the bit to the shoe at 2,090.3 ft/hr
+    rep = evaluate_gas_migration(12.0, 10_000.0, 6_000.0, 500.0)
+    assert rep["time_to_casing_shoe_hr"] == 1.91          # 4,000 / 2,090.3 = 1.914
+    assert rep["time_to_surface_bop_hr"] == 4.78          # 10,000 / 2,090.3 = 4.784
+    assert rep["pressure_rise_rate_psi_per_hr"] == 1304   # 0.052 x 12 x 2,090.3 = 1,304.3
+
+
+def test_horizontal_hole_has_no_arrival_time():
+    rep = evaluate_gas_migration(12.0, 10_000.0, 6_000.0, 500.0, inclination_deg=90.0)
+    assert rep["migration_velocity_ft_per_hr"] == 0.0
+    assert rep["pressure_rise_rate_psi_per_hr"] == 0
+    assert rep["time_to_casing_shoe_hr"] is None
+    assert "Horizontal" in rep["note"]
+
+
 def test_migration_velocity():
     # 10 ppg mud, 0 deg vertical
     v_vert = gas_migration_velocity_ft_per_hr(10.0, inclination_deg=0.0)
-    assert 500 <= v_vert <= 1500
+    assert v_vert == pytest.approx(harmathy_rise_velocity_ft_per_hr(10.0), abs=0.05)
 
-    # Incline to 45 deg -> velocity increases along high side
+    # 45 deg: the vertical rate is still faster than in a vertical hole (x1.13)
     v_45 = gas_migration_velocity_ft_per_hr(10.0, inclination_deg=45.0)
     assert v_45 > v_vert
 

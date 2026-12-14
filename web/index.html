@@ -1109,7 +1109,11 @@
       box.hidden = false;
       if (res.error) { box.textContent = "Error: " + res.error; return; }
       const r = res.result;
-      box.textContent = `Percolation Velocity: ${r.migration_velocity_ft_per_hr} ft/hr\n` +
+      if (r.time_to_casing_shoe_hr === null) {
+        box.textContent = `Vertical rise rate: 0 ft/hr\n${r.note}`;
+        return;
+      }
+      box.textContent = `Vertical rise rate: ${r.migration_velocity_ft_per_hr} ft/hr\n` +
                         `Pressure Rise Rate: ${int(r.pressure_rise_rate_psi_per_hr)} psi/hr\n` +
                         `Time to Casing Shoe: ${r.time_to_casing_shoe_hr} hrs (${r.time_to_casing_shoe_min} min)\n` +
                         `Time to Surface BOP: ${r.time_to_surface_bop_hr} hrs (${r.time_to_surface_bop_min} min)\n` +
