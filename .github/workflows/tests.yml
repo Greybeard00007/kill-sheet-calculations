@@ -23,11 +23,14 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install the calculator, suite dependencies and pytest
-        run: pip install -e ".[dev,suite]"
+      - name: Install the calculator, suite and verification dependencies, and pytest
+        run: pip install -e ".[dev,suite,verify]" nbmake
 
-      - name: Run the tests
+      - name: Run the tests (including the workbook spot checks, recalculated with formulas)
         run: pytest -v
+
+      - name: Run the notebooks
+        run: pytest --nbmake notebooks
 
       - name: Run the example kill sheets
         run: |
@@ -45,6 +48,12 @@ jobs:
 
       - name: Build the engineering suite workbook
         run: python build.py
+
+      - name: Verify the workbook (no Excel errors, hand-checked values, 10 stress wells)
+        run: |
+          python verify.py
+          python spot_check.py
+          python stress_test.py
 
       - name: Build the web application distribution
         run: python web/build_site.py

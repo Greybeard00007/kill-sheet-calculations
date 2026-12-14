@@ -62,15 +62,31 @@ def test_cwi_intervention_and_completion_sheets_present(built_workbook):
     assert expected_cwi_and_drilling <= names
 
 
-@pytest.mark.parametrize("sheet,label,expected,tol", spot_check.CHECKS)
-def test_spot_check_labels_and_formulas_exist(built_workbook, sheet, label, expected, tol):
-    assert sheet in built_workbook.sheetnames
-    ws = built_workbook[sheet]
-    found_row = None
-    for row in ws.iter_rows(min_col=1, max_col=2):
-        if row[0].value == label:
-            found_row = row[0].row
-            val = row[1].value
-            assert val is not None
-            break
-    assert found_row is not None, f"Missing {label!r} on sheet {sheet!r}"
+@pytest.fixture(scope="module")
+def spot_results(built_workbook, tmp_path_factory):
+    """Save the built workbook and recalculate it with `formulas`, as spot_check.py does."""
+    pytest.importorskip("formulas")
+    path = tmp_path_factory.mktemp("suite") / "petroleum_engineering_suite.xlsx"
+    built_workbook.save(path)
+    return {(r[0], r[1]): r for r in spot_check.evaluate(str(path))}
+
+
+def _check_id(check):
+    return f"{check[0]}: {check[1]}"
+
+
+@pytest.mark.parametrize("check", spot_check.CHECKS, ids=_check_id)
+def test_spot_check_values(spot_results, check):
+    sheet, label, expected, tol = check
+    if (sheet, label) in spot_check.KNOWN_ISSUES:
+        pytest.xfail(spot_check.KNOWN_ISSUES[(sheet, label)])  # strict: see test_known_issues_still_fail
+    _sheet, _label, addr, got, _expected, _tol, ok = spot_results[(sheet, label)]
+    assert addr is not None, f"Missing {label!r} on sheet {sheet!r}"
+    assert got is not None, f"No value in {sheet}!{addr}"
+    assert ok, f"{sheet}!{addr} {label}: got {got}, expected {expected} (rel tol {tol})"
+
+
+def test_known_issues_still_fail(spot_results):
+    """When a known issue is fixed, its check passes: remove it from KNOWN_ISSUES."""
+    for key, reason in spot_check.KNOWN_ISSUES.items():
+        assert not spot_results[key][6], f"{key} now passes - remove it from KNOWN_ISSUES ({reason})"
