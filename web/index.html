@@ -188,6 +188,8 @@
           <div><label>Shoe LOT (ppg)</label><input id="kt-lot" type="number" step="0.1" value="14.5"></div>
           <div><label>Anticipated SIDPP (psi)</label><input id="kt-sidpp" type="number" value="350"></div>
           <div><label>Annular Capacity at Shoe (bbl/ft)</label><input id="kt-cap" type="number" step="0.0001" value="0.0459"></div>
+          <div><label>BHA Annular Capacity (bbl/ft, optional)</label><input id="kt-bha-cap" type="number" step="0.0001" placeholder="same as shoe"></div>
+          <div><label>BHA Length (ft, optional)</label><input id="kt-bha-len" type="number" placeholder="whole open hole"></div>
         </div>
         <button id="btn-calc-kt" type="button">Calculate Kick Tolerance (Boyle's Law)</button>
         <div id="res-kt" class="tool-result" hidden></div>
@@ -1057,6 +1059,9 @@
         sidpp_psi: parseFloat(document.getElementById("kt-sidpp").value),
         annular_capacity_bbl_per_ft: parseFloat(document.getElementById("kt-cap").value),
       };
+      const bhaCap = document.getElementById("kt-bha-cap").value, bhaLen = document.getElementById("kt-bha-len").value;
+      if (bhaCap !== "") data.bha_annular_capacity_bbl_per_ft = parseFloat(bhaCap);
+      if (bhaLen !== "") data.bha_length_ft = parseFloat(bhaLen);
       const res = JSON.parse(await python("quick_calc", "kick_tolerance", JSON.stringify(data)));
       const box = document.getElementById("res-kt");
       box.hidden = false;
@@ -1065,7 +1070,9 @@
       box.textContent = `Kick Intensity: ${r.kick_intensity_ppg} ppg (Pore Press: ${int(r.formation_pressure_psi)} psi)\n` +
                         `Shoe MAASP: ${int(r.shoe_maasp_psi)} psi (Frac Press: ${int(r.shoe_fracture_pressure_psi)} psi)\n` +
                         `Max Gas Influx Height at Shoe: ${int(r.max_gas_height_at_shoe_ft)} ft\n` +
-                        `Kick Tolerance (Bottomhole Volume): ${dec(r.kick_tolerance_bottomhole_bbl, 1)} bbl`;
+                        `Shoe case (gas at the shoe): ${dec(r.kick_tolerance_shoe_case_bbl, 1)} bbl\n` +
+                        `Bottom case (influx around the BHA): ${dec(r.kick_tolerance_bottom_case_bbl, 1)} bbl\n` +
+                        `Kick Tolerance (Bottomhole Volume): ${dec(r.kick_tolerance_bottomhole_bbl, 1)} bbl - ${r.governing_case} case governs`;
     });
 
     document.getElementById("btn-calc-influx").addEventListener("click", async () => {

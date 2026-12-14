@@ -108,6 +108,8 @@ def cmd_kick_tolerance(args):
         lot_emw_ppg=args.lot,
         sidpp_psi=args.sidpp,
         annular_capacity_bbl_per_ft=args.ann_cap,
+        bha_annular_capacity_bbl_per_ft=args.bha_cap,
+        bha_length_ft=args.bha_len,
     )
     print("KICK TOLERANCE & CASING SEAT DRILLING WINDOW")
     print("=" * 60)
@@ -117,7 +119,9 @@ def cmd_kick_tolerance(args):
     print(f"Shoe Fracture Pressure:      {res['shoe_fracture_pressure_psi']:,} psi")
     print(f"Shoe MAASP:                  {res['shoe_maasp_psi']:,} psi")
     print(f"Max Gas Height at Shoe:      {res['max_gas_height_at_shoe_ft']:,} ft")
-    print(f"Kick Tolerance (Bottomhole): {res['kick_tolerance_bottomhole_bbl']:.1f} bbl")
+    print(f"Shoe case (gas at shoe):     {res['kick_tolerance_shoe_case_bbl']:.1f} bbl")
+    print(f"Bottom case (around BHA):    {res['kick_tolerance_bottom_case_bbl']:.1f} bbl")
+    print(f"Kick Tolerance (Bottomhole): {res['kick_tolerance_bottomhole_bbl']:.1f} bbl ({res['governing_case']} case governs)")
 
 
 def build_parser():
@@ -162,6 +166,8 @@ def build_parser():
     kt_p.add_argument("--lot", type=float, default=14.5, help="Shoe fracture gradient (ppg EMW)")
     kt_p.add_argument("--sidpp", type=float, default=350, help="Anticipated SIDPP (psi)")
     kt_p.add_argument("--ann-cap", type=float, default=0.0459, help="Annular capacity at shoe (bbl/ft)")
+    kt_p.add_argument("--bha-cap", type=float, default=None, help="Annular capacity around the BHA (bbl/ft), optional")
+    kt_p.add_argument("--bha-len", type=float, default=None, help="BHA length (ft), optional")
     kt_p.set_defaults(func=cmd_kick_tolerance)
 
     # Simulator command
