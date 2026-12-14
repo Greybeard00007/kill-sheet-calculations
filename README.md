@@ -92,7 +92,7 @@ well intervention (CWI). `verify.py` recalculates every cell with the `formulas`
 library and checks there are no Excel errors, `spot_check.py` compares results with
 hand-worked values, and `stress_test.py` runs ten wells through it. CI also checks
 that the committed workbook is what `build.py` makes (`check_workbook.py`). See the
-status table above for the open issues.
+status table above for what has been checked.
 
 | Category | Sheets (`suite/sheets/`) |
 | --- | --- |
