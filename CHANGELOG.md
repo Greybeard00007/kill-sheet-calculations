@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Fixes from the December 2026 audit (SHOULD FIX S1-S7 and NICE TO HAVE N1-N7). The
+MUST FIX items M1-M5 are still open; see the status table in the README.
+
+### Changed
+- **Kick tolerance:** shoe case and bottom (BHA) case, the smaller governs; the inverse
+  shoe LOT solves both cases; MAASP at the shoe rounds down.
+- **Casing design:** API 5C3 collapse with its four regimes, tension derating with the
+  reduced yield Ypa, and a von Mises check.
+- **Influx:** Standing pseudo-criticals named correctly, a warning when Tpr is clamped,
+  and kick height through the annulus sections.
+- **Buckling:** the sinusoidal limit no longer falls to zero in a vertical well.
+- **SI:** native metric rounding instead of rounding converted oilfield values.
+- **Tripping:** unfilled-hole level drop uses casing capacity less pipe displacement.
+- **Hydraulics:** warns when the annular flow is turbulent (Bingham model invalid).
+- **Code:** the long sheet builders in `kill_sheet.py` split into helpers (outputs
+  unchanged); ruff and mypy clean and run in CI.
+
+### Added
+- Workbook spot checks compare values (two MAASP checks tracked as expected failures
+  until M1 is fixed); hand-worked hydraulics tests; notebooks run in CI.
+- `uv.lock` for the dev tools; `check_workbook.py` fails CI if the committed workbook
+  differs from `build.py`.
+
 ## [1.6.0] - 2026-10-22
 
 ### Added
@@ -19,7 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Jupyter Field Case Studies:** Added Case Study 04 (Casing Seat Selection) and Case Study 05 (Tubular Buckling & Hydraulics), expanding the notebook suite to 5 interactive studies.
 - **Automated Verification:** Added `tests/test_standalone_examples.py`, expanding the unit test suite to 726 tests.
 
-## [1.5.0] - 2026-10-21
+## [1.5.0] - 2026-10-22
+
+(Committed together with 1.6.0 in one commit; there was no separate 1.5.0 release.)
 
 ### Added
 - **Subsea Well Control (`killsheet.subsea`):** Choke line friction (CLF), dynamic MAASP derating, choke pressure ramp-up management ($SICP - CLF$), and riser disconnect overbalance / margin.
@@ -30,14 +57,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PEP 561 Compliance:** Added `py.typed` marker for static type checkers.
 - **Initial Case Studies:** Added Deepwater Subsea Well Control, Extended-Reach Horizontal Lateral Step-Down, and Volumetric Gas Migration notebooks.
 
-## [1.1.0] - 2026-10-15
+## Excel suite - 2026-10-20
 
 ### Added
-- **Safety Margin (SF):** Team's safety margin carried from start-up to shut-in across Driller's and Wait & Weight methods.
-- **Client-Side Web Application:** In-browser kill sheet calculator powered by Pyodide and WebAssembly.
+- The 45-sheet Excel workbook builder (`suite/`, `build.py`) with `verify.py`,
+  `spot_check.py` and `stress_test.py`.
 
-## [1.0.0] - 2026-10-01
+## [1.4.0] - 2026-10-11
 
 ### Added
-- **Core Multi-Method Engine:** Complete support for Driller's Method, Wait & Weight, Volumetric Method with Lubricate & Bleed, Bullheading, and Reverse Circulation across vertical, deviated, and horizontal trajectories with untapered and tapered strings.
-- **Excel Engineering Suite:** 45 domain worksheets with live formulas and dual US-Oilfield / SI Metric mirroring.
+- Bullheading and reverse circulation on the web page: every surface-stack method is on the page.
+
+## [1.3.0] - 2026-10-10
+
+### Added
+- Volumetric forecast (gas position, bleed at the gas, hold to use, shoe check), the
+  volumetric plot and a schematic for volumetric sheets.
+
+## [1.2.0] - 2026-10-10
+
+### Added
+- Kill plot for deviated and horizontal wells.
+
+## [1.1.0] - 2026-10-10
+
+### Added
+- **Safety margin (SF):** carried from start-up to shut-in in Driller's and Wait and
+  Weight, with the trapped-pressure check, bleed-off and flow check.
+- **Web page:** the kill sheet in the browser, running the tested Python through Pyodide.
+
+## [1.0.0] - 2026-10-09
+
+Surface BOP stack complete: all five methods for vertical, deviated and horizontal
+wells with untapered and tapered strings. (The Excel suite came later, on 2026-10-20.)
+
+## [0.1] to [0.19] - 2026-10-07 to 2026-10-09
+
+One complication at a time, each with hand-worked tests confirmed before the code:
+
+- **Driller's method:** v0.1 vertical untapered (v0.1.1 start-up, shut-down and shut-in
+  checks), v0.2 tapered, v0.3 deviated and horizontal, v0.4 deviated and horizontal tapered.
+- **Wait and Weight:** v0.5 (v0.5.1 schedule by depth of the kill mud), v0.6 tapered,
+  v0.7 deviated and horizontal, v0.8 deviated and horizontal tapered.
+- **Volumetric method and lubricate and bleed:** v0.9 (pipe on bottom, above the influx,
+  out of the hole), v0.10 tapered, v0.11 deviated and horizontal, v0.12 deviated and
+  horizontal tapered.
+- **Bullheading:** v0.13 (v0.13.1 kill fluid reaches the bit when strokes round down),
+  v0.14 tapered, v0.15 deviated and horizontal, v0.16 deviated and horizontal tapered.
+- **Reverse circulation (CWI wells):** v0.17, v0.18 tapered tubing, v0.19 deviated and
+  horizontal; v1.0 deviated and horizontal with tapered tubing.

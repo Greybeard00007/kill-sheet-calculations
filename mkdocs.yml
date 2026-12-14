@@ -1,10 +1,10 @@
 site_name: Kill Sheet Calculations & Well Engineering Suite
-site_description: Production-grade well control, CWI, tubular stress, and petroleum engineering calculations in Python & Excel.
+site_description: Kill sheet calculator (five well control methods, surface BOP stack) with petroleum engineering calculations in Python and Excel.
 site_author: Kirk Keel
-site_url: https://kirk-keel.github.io/kill-sheet-calculations/
+site_url: https://greybeard00007.github.io/kill-sheet-calculations/
 
-repo_name: kirk-keel/kill-sheet-calculations
-repo_url: https://github.com/kirk-keel/kill-sheet-calculations
+repo_name: Greybeard00007/kill-sheet-calculations
+repo_url: https://github.com/Greybeard00007/kill-sheet-calculations
 
 theme:
   name: material

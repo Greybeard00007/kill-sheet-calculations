@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `kill-sheet-calculations` repository implements a high-precision, production-grade petroleum engineering calculation framework. The codebase is organized into two decoupled engines tailored for distinct operational environments:
+The `kill-sheet-calculations` repository implements a kill sheet calculator and a set of petroleum engineering calculations. The codebase is organized into two decoupled engines tailored for distinct operational environments:
 
 1. **The Core Well Control Engine (`src/killsheet/`):** A zero-dependency, pure Python 3.10+ package designed for real-time edge execution, command-line automation, and client-side browser deployment via WebAssembly (Pyodide in [`web/`](../web/)). It focuses on well control methods (Driller's Method, Wait & Weight, Volumetric, Lubricate & Bleed, Bullheading, and Reverse Circulation) across vertical, deviated, and horizontal trajectories with untapered and tapered strings.
 2. **The 45-Module Petroleum Engineering & CWI Suite (`suite/`):** An automated generator built on `openpyxl` that builds [`petroleum_engineering_suite.xlsx`](../petroleum_engineering_suite.xlsx). It covers 26 Completion, Production & Well Intervention (CWI) modules and 19 Drilling & Well Control modules, featuring dynamic cell formulas, automated conditional formatting, and dual-unit US Oilfield ↔ SI Metric mirroring.
