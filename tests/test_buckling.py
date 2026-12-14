@@ -99,3 +99,18 @@ def test_evaluate_tubular_buckling():
         current_axial_force_lbf=100_000.0,
     )
     assert "HELICAL" in result_high["buckling_state"]
+
+
+def test_no_jump_between_vertical_and_inclined():
+    # 5" 19.5# DP in 8-1/2" hole, 10 ppg. Lubinski vertical = 1,815 lbf.
+    # Dawson & Paslay alone at 0.002 deg would give about 217 lbf: lower than vertical, which is not physical.
+    args = dict(pipe_od_in=5.0, pipe_id_in=4.276, hole_id_in=8.5, pipe_weight_lb_per_ft=19.5, mud_weight_ppg=10.0)
+    vertical = sinusoidal_buckling_load_lbf(**args, inclination_deg=0.0)
+    assert vertical == 1815
+    assert sinusoidal_buckling_load_lbf(**args, inclination_deg=0.002) == vertical
+    assert sinusoidal_buckling_load_lbf(**args, inclination_deg=0.1) == vertical
+    previous = vertical
+    for angle in (0.5, 1, 2, 5, 30, 90):
+        limit = sinusoidal_buckling_load_lbf(**args, inclination_deg=angle)
+        assert limit >= previous
+        previous = limit

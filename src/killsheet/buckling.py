@@ -13,13 +13,19 @@ Physical Model:
   tubing in directional and horizontal wellbores:
     1. Moment of Inertia: I = (pi / 64) x (OD^4 - ID^4)
     2. Radial Clearance: r = (Hole_ID - Pipe_OD) / 2
-    3. Buoyancy Factor: BF = 1 - (Mud_Weight_ppg / 65.5)
-    4. Paslay-Dawson Critical Sinusoidal Buckling Load:
-         F_crit_sin = 2.0 x sqrt(E x I x w_e x sin(theta) / r)
-    5. Helical Buckling Load (Wu & Juvkam-Wold / Lubinski):
-         F_crit_hel = sqrt(2) x F_crit_sin  (Wu & Juvkam-Wold: 2.83 x sqrt(E I w_e sin(theta) / r))
-    6. Vertical Hole Buckling (Lubinski):
-         F_crit_vert = 1.946 x (E x I x w_e^2)^(1/3)
+    3. Buoyancy Factor: BF = 1 - (Mud_Weight_ppg / 65.45)
+    4. Dawson & Paslay (1984) critical sinusoidal buckling load, inclined hole:
+         F_dawson = 2 x sqrt(E x I x w_e x sin(theta) / r)
+    5. Lubinski vertical-hole buckling load:
+         F_vert = 1.946 x (E x I x w_e^2)^(1/3)
+       Sinusoidal limit used = max(F_dawson, F_vert). Dawson & Paslay goes to zero as
+       the hole goes vertical, which is not physical; the pipe's own stiffness still
+       resists buckling. Taking the larger of the two joins the formulas without a jump.
+    6. Helical buckling load, Chen, Lin & Cheatham (1990):
+         F_hel = 2 x sqrt(2) x sqrt(E I w_e sin(theta) / r) = sqrt(2) x F_sin
+       (Wu & Juvkam-Wold give a lower loading value, about 2.83 -> 3.75 on unloading;
+       the loading value used here is Chen's.) The same sqrt(2) ratio is applied to the
+       vertical limit as an approximation.
 """
 
 import math
@@ -83,9 +89,9 @@ def sinusoidal_buckling_load_lbf(
     mud_weight_ppg: float,
     inclination_deg: float,
 ) -> int:
-    """Calculates Paslay-Dawson critical sinusoidal buckling compressive load (lbf).
+    """Critical sinusoidal buckling compressive load (lbf): max(Dawson & Paslay, Lubinski vertical).
 
-    For inclined/horizontal wellbores (theta > 0):
+    Dawson & Paslay, inclined hole:
         F_c = 2 x sqrt(E x I x w_e x sin(theta) / r)
     where:
         E = 30,000,000 psi
@@ -94,9 +100,11 @@ def sinusoidal_buckling_load_lbf(
         r = radial clearance (in)
         theta = wellbore inclination angle from vertical
 
-    For vertical wellbores (theta = 0):
-        Lubinski vertical buckling threshold:
+    Lubinski, vertical hole:
         F_vert = 1.946 x (E x I x w_e^2)^(1/3)
+
+    The larger of the two is returned, so the limit changes smoothly with inclination
+    (near vertical, Dawson & Paslay alone would fall to zero).
     """
     if pipe_weight_lb_per_ft <= 0:
         raise ValueError("Pipe weight must be positive.")
@@ -110,17 +118,10 @@ def sinusoidal_buckling_load_lbf(
     # Buoyed weight per inch
     we_lb_per_in = (pipe_weight_lb_per_ft * bf) / 12.0
 
-    if inclination_deg < 1e-3:
-        # Lubinski vertical buckling formulation
-        f_vert = 1.946 * ((YOUNGS_MODULUS_STEEL_PSI * i_in4 * (we_lb_per_in ** 2)) ** (1.0 / 3.0))
-        return round_to_whole_number(f_vert)
-
-    theta_rad = math.radians(inclination_deg)
-    sin_theta = math.sin(theta_rad)
-
-    radicand = (YOUNGS_MODULUS_STEEL_PSI * i_in4 * we_lb_per_in * sin_theta) / r_in
-    f_sin = 2.0 * math.sqrt(radicand)
-    return round_to_whole_number(f_sin)
+    f_vert = 1.946 * ((YOUNGS_MODULUS_STEEL_PSI * i_in4 * (we_lb_per_in ** 2)) ** (1.0 / 3.0))
+    sin_theta = math.sin(math.radians(inclination_deg))
+    f_dawson = 2.0 * math.sqrt(YOUNGS_MODULUS_STEEL_PSI * i_in4 * we_lb_per_in * sin_theta / r_in)
+    return round_to_whole_number(max(f_dawson, f_vert))
 
 
 def helical_buckling_load_lbf(
@@ -131,9 +132,9 @@ def helical_buckling_load_lbf(
     mud_weight_ppg: float,
     inclination_deg: float,
 ) -> int:
-    """Calculates critical helical buckling compressive load (lbf) via Wu & Juvkam-Wold / Dawson.
+    """Critical helical buckling compressive load (lbf), Chen, Lin & Cheatham (1990).
 
-        F_hel = sqrt(2) x F_sin  (approx 1.414 x F_sin)
+        F_hel = sqrt(2) x F_sin   (= 2 x sqrt(2) x sqrt(E I w_e sin(theta) / r) in inclined hole)
     """
     f_sin = sinusoidal_buckling_load_lbf(
         pipe_od_in=pipe_od_in,
