@@ -85,13 +85,13 @@ def harmathy_rise_velocity_ft_per_hr(mud_weight_ppg: float, gas_density_ppg: flo
     rho_g = gas_density_ppg * LB_PER_FT3_PER_PPG
     sigma = surface_tension_dynes_per_cm * LBF_PER_FT_PER_DYNE_PER_CM
     radicand = G_FT_PER_S2 * GC_LBM_FT_PER_LBF_S2 * (rho_l - rho_g) * sigma / rho_l ** 2
-    return 1.53 * radicand ** 0.25 * 3600.0
+    return float(1.53 * radicand ** 0.25 * 3600.0)
 
 
 def inclination_factor_along_hole(inclination_deg: float) -> float:
     """Hasan & Kabir: rise velocity along the hole / vertical rise velocity."""
     theta = math.radians(inclination_deg)
-    return math.sqrt(max(0.0, math.cos(theta))) * (1.0 + math.sin(theta)) ** 1.2
+    return float(math.sqrt(max(0.0, math.cos(theta))) * (1.0 + math.sin(theta)) ** 1.2)
 
 
 def inclination_factor_vertical(inclination_deg: float) -> float:
