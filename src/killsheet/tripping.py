@@ -57,7 +57,7 @@ def slug_pit_gain(slug_volume_bbl, original_mud_weight_ppg, slug_weight_ppg):
     if original_mud_weight_ppg <= 0:
         raise ValueError(f"Original mud weight must be > 0 ppg (got {original_mud_weight_ppg}).")
     if slug_weight_ppg <= original_mud_weight_ppg:
-        raise ValueError(f"Slug weight must exceed original mud weight.")
+        raise ValueError("Slug weight must exceed original mud weight.")
 
     raw_gain = slug_volume_bbl * (slug_weight_ppg - original_mud_weight_ppg) / original_mud_weight_ppg
     return round_to_tenth(raw_gain)

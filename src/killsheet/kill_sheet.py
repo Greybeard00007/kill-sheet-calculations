@@ -11,6 +11,7 @@ display. Key points are (name, MD ft, TVD ft). Results are plain dicts and
 lists so the web page can read them as JSON.
 """
 
+from killsheet import reverse_circulation as reverse
 from killsheet.bullhead import (
     bullhead_chart,
     equipment_limit,
@@ -20,6 +21,7 @@ from killsheet.bullhead import (
 from killsheet.depths import tvd_at_md
 from killsheet.drillers import drillers_method
 from killsheet.formulas import (
+    PSI_PER_FT_PER_PPG,
     final_circulating_pressure,
     initial_circulating_pressure,
     kill_mud_overbalance,
@@ -27,7 +29,6 @@ from killsheet.formulas import (
     maasp,
     max_allowable_mud_weight,
 )
-from killsheet.formulas import PSI_PER_FT_PER_PPG
 from killsheet.kill_plot import LATERAL_NOTE as LATERAL_GRADIENT_NOTE
 from killsheet.kill_plot import (
     MODEL_LIMITS,
@@ -36,8 +37,6 @@ from killsheet.kill_plot import (
     shoe_margin_warning,
     wait_and_weight_kill_plot,
 )
-from killsheet import reverse_circulation as reverse
-from killsheet.rounding import round_to_tenth, round_to_whole_number
 from killsheet.lubricate_and_bleed import (
     cycles_past_kop,
     end_of_lubricate_and_bleed,
@@ -45,6 +44,7 @@ from killsheet.lubricate_and_bleed import (
     lubricate_and_bleed_to_volume,
     remaining_underbalance,
 )
+from killsheet.rounding import round_to_tenth, round_to_whole_number
 from killsheet.schedule import TEN_STEPS, pressure_schedule
 from killsheet.strokes import (
     bit_to_shoe_strokes,

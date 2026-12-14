@@ -13,7 +13,6 @@ Adds the subsea-specific physics:
 
 from killsheet.formulas import PSI_PER_FT_PER_PPG, kill_mud_weight, maasp, max_allowable_mud_weight
 from killsheet.rounding import (
-    round_down_to_tenth,
     round_down_to_whole_number,
     round_to_tenth,
     round_to_whole_number,

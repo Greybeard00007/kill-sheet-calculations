@@ -13,13 +13,12 @@ Each calculator block:
   - SI mirror in columns D:E, converted live from column B
 """
 from openpyxl.styles import Protection
-from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
-
-UNLOCKED = Protection(locked=False)
 
 from . import style as S
 from .convert import CONV
+
+UNLOCKED = Protection(locked=False)
 
 DEFAULT_FMT = "#,##0.00"
 
@@ -179,6 +178,6 @@ class SheetBuilder:
             n = self.ws.cell(row=self.row, column=6, value=note)
             n.font = S.F_NOTE
             n.alignment = S.AL_WRAP
-            a = self.ws.cell(row=self.row, column=1, value="")
+            self.ws.cell(row=self.row, column=1, value="")
             self.row += 1
         return Calc(self)

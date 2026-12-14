@@ -84,7 +84,7 @@ def build(wb):
     poreemw = c.inp("Pore / swab limit EMW", 12.0, "ppg", fmt="0.00",
                     note="Pore pressure EMW plus kick margin on the swab side. If this is "
                          "at/above MW, tripping out swabs the well in - raise MW first.")
-    tvd = c.link("TVD at TD (reference)", "WD_TVD", "ft", fmt="#,##0")
+    c.link("TVD at TD (reference)", "WD_TVD", "ft", fmt="#,##0")
     vcap = c.inp("Rig handling speed cap", 400, "ft/min", fmt="#,##0",
                  note="Practical block-speed/handling ceiling; the schedule shows "
                       "MIN(cap, hydraulic limit). Laminar surge model loses validity at "

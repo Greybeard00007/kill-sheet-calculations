@@ -67,7 +67,7 @@ def build(wb):
                    "ECD = MW + APL / (0.052 x TVD)",
                 note="Simple field form, laminar annular flow, uniform geometry. Sum section by section for tapered "
                      "strings; underestimates in turbulent flow.")
-    l = c.inp("Annulus length (L)", 10000, "ft", fmt="#,##0")
+    length = c.inp("Annulus length (L)", 10000, "ft", fmt="#,##0")
     pv = c.inp("Plastic viscosity (PV)", 25, None, fmt="0.0", note="cP.")
     yp = c.inp("Yield point (YP)", 15, None, fmt="0.0", note="lb/100 ft2.")
     q = c.inp("Flow rate (Q)", 600, "gpm", fmt="#,##0")
@@ -77,7 +77,7 @@ def build(wb):
     tvd = c.inp("True vertical depth (TVD)", 10000, "ft", fmt="#,##0")
     av = c.out("Annular velocity", f"24.5*{q}/({dh}^2-{dp}^2)", "ft/min", fmt="#,##0.0")
     apl = c.out("Annular pressure loss (APL)",
-                f"{l}*{pv}*{av}/(60000*({dh}-{dp})^2)+{l}*{yp}/(200*({dh}-{dp}))", "psi", fmt="#,##0")
+                f"{length}*{pv}*{av}/(60000*({dh}-{dp})^2)+{length}*{yp}/(200*({dh}-{dp}))", "psi", fmt="#,##0")
     c.out("Equivalent circulating density (ECD)", f"{mw}+{apl}/(0.052*{tvd})", "ppg")
 
     sb.section("Surge & Swab")
@@ -93,14 +93,14 @@ def build(wb):
                note="Stand length / seconds per stand x 60.")
     dh = c.inp("Hole diameter (Dh)", 8.5, "in", fmt="0.000")
     dp = c.inp("Pipe outside diameter (Dp)", 5.0, "in", fmt="0.000")
-    l = c.inp("String length in hole (L)", 10000, "ft", fmt="#,##0")
+    length = c.inp("String length in hole (L)", 10000, "ft", fmt="#,##0")
     pv = c.inp("Plastic viscosity (PV)", 25, None, fmt="0.0", note="cP.")
     yp = c.inp("Yield point (YP)", 15, None, fmt="0.0", note="lb/100 ft2.")
     mw = c.inp("Mud weight (MW)", 12.5, "ppg")
     tvd = c.inp("True vertical depth (TVD)", 10000, "ft", fmt="#,##0")
     ve = c.out("Effective annular velocity (Ve)", f"{vp}*(0.45+{dp}^2/({dh}^2-{dp}^2))", "ft/min", fmt="#,##0.0")
     ps = c.out("Surge / swab pressure (Ps)",
-               f"{l}*{pv}*{ve}/(60000*({dh}-{dp})^2)+{l}*{yp}/(200*({dh}-{dp}))", "psi", fmt="#,##0")
+               f"{length}*{pv}*{ve}/(60000*({dh}-{dp})^2)+{length}*{yp}/(200*({dh}-{dp}))", "psi", fmt="#,##0")
     c.out("Equivalent MW while surging", f"{mw}+{ps}/(0.052*{tvd})", "ppg",
           note="Keep below fracture gradient EMW at the shoe.")
     c.out("Equivalent MW while swabbing", f"{mw}-{ps}/(0.052*{tvd})", "ppg",

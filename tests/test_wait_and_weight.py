@@ -10,8 +10,8 @@ SF 50 is the hand-worked example approved by the well control specialist.
 
 import pytest
 
-from killsheet.kill_steps import BLEED, CHECK, FLOW_CHECK, HOLD, SHUT_DOWN, START_UP, WEIGHT_UP
 from killsheet.formulas import final_circulating_pressure
+from killsheet.kill_steps import BLEED, CHECK, FLOW_CHECK, HOLD, SHUT_DOWN, START_UP, WEIGHT_UP
 from killsheet.schedule import BIT, CROSSOVER, STEP, pressure_schedule
 from killsheet.wait_and_weight import (
     ICP_MATCHES,

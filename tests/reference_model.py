@@ -59,8 +59,8 @@ class ReferenceWell:
         self.shoe_md = well.get("shoe_md_ft") or self.shoe_tvd
         self.path = sorted({(0, 0), (self.shoe_md, self.shoe_tvd), (self.bit_md, self.bit_tvd)}
                            | {(md, tvd) for _name, md, tvd in well.get("key_points", ())})
-        self.annulus = [(c, l) for _n, c, l in well["open_hole_annulus"] + well["cased_hole_annulus"]]
-        self.string = [(c, l) for _n, c, l in well["drill_string"]]
+        self.annulus = [(c, length) for _n, c, length in well["open_hole_annulus"] + well["cased_hole_annulus"]]
+        self.string = [(c, length) for _n, c, length in well["drill_string"]]
         self.pump = well["pump_output_bbl_per_stk"]
         self.lines = well.get("surface_line_volume_bbl", 0)
         omw = well["original_mud_weight_ppg"]
@@ -95,19 +95,19 @@ class ReferenceWell:
     def height_for_volume(self, bbl):
         """Pumped volume -> length above the bit (rounded section volumes, like strokes)."""
         h = 0
-        for c, l in self.annulus:
-            section = tenth(c * l)
+        for c, length in self.annulus:
+            section = tenth(c * length)
             if bbl <= section:
-                return h + l * bbl / section
+                return h + length * bbl / section
             bbl -= section
-            h += l
+            h += length
         return h
 
     def gas_length(self, start_h, bbl):
         """Length a gas volume fills going up from start_h (capacity), or None past surface."""
         bottom = 0
-        for c, l in self.annulus:
-            top = bottom + l
+        for c, length in self.annulus:
+            top = bottom + length
             if start_h < top:
                 frm = max(start_h, bottom)
                 room = (top - frm) * c
@@ -119,8 +119,8 @@ class ReferenceWell:
 
     def volume_above(self, start_h):
         bbl, bottom = 0, 0
-        for c, l in self.annulus:
-            top = bottom + l
+        for c, length in self.annulus:
+            top = bottom + length
             if start_h < top:
                 bbl += (top - max(start_h, bottom)) * c
             bottom = top
@@ -159,7 +159,7 @@ class ReferenceWell:
             return sum(g * (self.tvd(min(b, down_to)) - self.tvd(t)) for t, b, g in layers if t < down_to)
 
         top = volume = None
-        if not with_gas or pumped >= sum(tenth(c * l) for c, l in self.annulus):
+        if not with_gas or pumped >= sum(tenth(c * length) for c, length in self.annulus):
             layers = mud(0, self.bit_md)
         else:
             h_md, _h_tvd, g0, p0 = self.influx()
@@ -193,12 +193,12 @@ class ReferenceWell:
         if bbl <= 0:
             return 0
         md, filled = 0, 0
-        for c, l in self.string:
-            section = tenth(c * l)
+        for c, length in self.string:
+            section = tenth(c * length)
             if bbl <= filled + section:
-                return whole(md + l * (bbl - filled) / section)
+                return whole(md + length * (bbl - filled) / section)
             filled = tenth(filled + section)
-            md += l
+            md += length
         return md
 
     def gain(self, md):
@@ -310,8 +310,8 @@ class ReferenceVolumetric:
     """One volumetric example well (its WELL dict, plus pit gain / SIDPP)."""
 
     def __init__(self, well):
-        self.annulus = [(c, l) for _n, c, l in well["annulus_bottom_up"]]          # bottom up
-        self.td_md = well.get("td_md_ft") or sum(l for _c, l in self.annulus)
+        self.annulus = [(c, length) for _n, c, length in well["annulus_bottom_up"]]          # bottom up
+        self.td_md = well.get("td_md_ft") or sum(length for _c, length in self.annulus)
         self.td_tvd = well.get("td_tvd_ft") or self.td_md
         self.shoe_tvd = well["shoe_tvd_ft"]
         self.shoe_md = well.get("shoe_md_ft") or self.shoe_tvd
@@ -327,9 +327,9 @@ class ReferenceVolumetric:
         self.limit = self.fracture - self.shoe_margin
         self.sections_down = []                      # (top MD, bottom MD, capacity), top down
         md = self.td_md
-        for c, l in self.annulus:
-            self.sections_down.insert(0, (md - l, md, c))
-            md -= l
+        for c, length in self.annulus:
+            self.sections_down.insert(0, (md - length, md, c))
+            md -= length
 
     def tvd(self, md):
         if md <= 0:
@@ -363,12 +363,12 @@ def reference_volumetric(well):
     """The forecast, cycle by cycle - see the notes above. Returns a dict."""
     w = ReferenceVolumetric(well)
     bbl, h = w.pit, 0.0                                         # influx at TD
-    for c, l in w.annulus:
-        if bbl <= c * l:
+    for c, length in w.annulus:
+        if bbl <= c * length:
             h += bbl / c
             break
-        bbl -= c * l
-        h += l
+        bbl -= c * length
+        h += length
     h_md = whole(h)
     h_tvd = w.td_tvd - w.tvd(w.td_md - h_md)
     lateral = h_tvd == 0

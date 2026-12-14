@@ -12,7 +12,6 @@ Tracks:
   - Bottomhole Pressure (BHP) balance vs formation pore pressure
 """
 
-import math
 from typing import Any, Dict, List, Optional
 
 from killsheet.formulas import (

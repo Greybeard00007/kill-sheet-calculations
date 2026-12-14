@@ -137,7 +137,7 @@ def build(wb):
                      "from a DFIT. Maximum effective stress occurs at lowest flowing BHP "
                      "(end of life).")
     fg = c.link("Fracture gradient", "WD_FracGrad", "psi/ft", fmt="0.000")
-    resp = c.link("Reservoir pressure", "WD_ResP", "psi", fmt="#,##0",
+    c.link("Reservoir pressure", "WD_ResP", "psi", fmt="#,##0",
                   note="Linked to Well Data - for reference / depletion adjustment.")
     ptvd = c.link("Perforation TVD", "WD_PerfTVD", "ft", fmt="#,##0")
     fbhp = c.inp("Flowing BHP at end of life", 1800, "psi", fmt="#,##0")

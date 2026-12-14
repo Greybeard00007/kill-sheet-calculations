@@ -28,7 +28,6 @@ from typing import Any, Dict
 
 from killsheet.rounding import (
     round_to_hundredth,
-    round_to_tenth,
     round_to_whole_number,
 )
 

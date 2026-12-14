@@ -34,7 +34,7 @@ def build(wb):
     mw = c.inp("Mud weight (MW)", 12.5, "ppg")
     psurf = c.inp("Surface (standpipe) pressure", 3200, "psi", fmt="#,##0")
     dpb = c.out("Bit pressure drop (dPb)", f"{q}^2*{mw}/(12042*{tfa}^2)", "psi", fmt="#,##0")
-    pct = c.out("Percent of surface pressure at bit", f"{dpb}/{psurf}*100", "%", fmt="0.0")
+    c.out("Percent of surface pressure at bit", f"{dpb}/{psurf}*100", "%", fmt="0.0")
 
     c = sb.calc("Hydraulic Horsepower & HSI",
                 eq="HHP = P x Q / 1714;   HSI = HHP_bit / (PI()/4 x D_bit^2)",

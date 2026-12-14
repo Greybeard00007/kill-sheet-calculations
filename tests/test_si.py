@@ -1,6 +1,5 @@
 """Tests for SI Metric conversions and wrapper functions."""
 
-import pytest
 
 from killsheet.si import (
     bar_to_psi,

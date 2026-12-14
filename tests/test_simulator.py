@@ -1,6 +1,5 @@
 """Unit tests for the Well Kill Simulator."""
 
-import pytest
 
 from killsheet.simulator import WellKillSimulator
 

@@ -1,7 +1,7 @@
 """Command-line interface (CLI) for the Kill Sheet Calculator and Well Engineering Suite."""
 
 import argparse
-import sys
+
 from killsheet import __version__
 from killsheet.kick_tolerance import kick_tolerance_summary
 from killsheet.simulator import WellKillSimulator

@@ -1,5 +1,5 @@
 """Shared styling constants for the petroleum engineering suite workbook."""
-from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
 # ---------------------------------------------------------------- palette
 NAVY = "1F3864"          # sheet title band

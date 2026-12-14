@@ -1,6 +1,5 @@
 """Unit tests for balanced cement plugs, spacer balance, and displacement calculations."""
 
-import pytest
 
 from killsheet.cementing import (
     balanced_cement_plug_summary,

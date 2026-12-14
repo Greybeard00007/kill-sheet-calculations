@@ -37,7 +37,6 @@ from killsheet.formulas import PSI_PER_FT_PER_PPG
 from killsheet.rounding import (
     round_to_hundredth,
     round_to_tenth,
-    round_to_thousandth,
     round_to_whole_number,
 )
 

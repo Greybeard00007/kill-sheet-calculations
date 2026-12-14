@@ -80,7 +80,7 @@ def build(wb):
                      "equals the lube volume at wellhead conditions.")
     llen = c.inp("Lube column length per cycle", 500, "ft", fmt="#,##0",
                  note="Limited by available tubing volume above the gas and by allowable pressure rise.")
-    vlube = c.out("Lube volume per cycle", f"{tcap}*{llen}", "bbl", fmt="0.00")
+    c.out("Lube volume per cycle", f"{tcap}*{llen}", "bbl", fmt="0.00")
     dpcyc = c.out("Hydrostatic gain per cycle", f"0.052*{kwm}*{llen}", "psi", fmt="#,##0")
     ptarget = c.inp("Surface pressure to remove (target)", 1500, "psi", fmt="#,##0")
     c.out("Cycles required", f"ROUNDUP(ROUND({ptarget}/{dpcyc},6),0)", None, fmt="#,##0",

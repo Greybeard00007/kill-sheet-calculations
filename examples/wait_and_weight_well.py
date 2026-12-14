@@ -7,6 +7,7 @@ Run it with:  python examples/wait_and_weight_well.py
 """
 
 from kill_sheet_printer import WAIT_AND_WEIGHT, print_kill_sheet
+
 from killsheet.schedule import EVERY_100_STROKES, TEN_STEPS  # noqa: F401
 
 WELL = dict(

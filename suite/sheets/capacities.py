@@ -48,7 +48,7 @@ def build(wb):
     dl = c.inp("Liner diameter (D)", 6.0, "in", fmt="0.000")
     st = c.inp("Stroke length (L)", 12.0, "in", fmt="0.0")
     ef = c.inp("Volumetric efficiency", 0.95, None, fmt="0.00")
-    tpo = c.out("Pump output", f"0.000243*{dl}^2*{st}*{ef}", "bbl/stk", fmt="0.00000")
+    c.out("Pump output", f"0.000243*{dl}^2*{st}*{ef}", "bbl/stk", fmt="0.00000")
 
     c = sb.calc("Duplex Pump Output",
                 eq="Q [bbl/stk] = 0.000162 x L_stroke x (2 x D_liner^2 - d_rod^2) x eff",
