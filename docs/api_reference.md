@@ -109,8 +109,9 @@ Fill-up volume required when pulling dry pipe (metal displacement only).
 ### `wet_pipe_fill_volume(length_pulled_ft, pipe_closed_disp_bbl_per_ft) -> float`
 Fill-up volume required when pulling wet pipe (closed-end displacement).
 
-### `level_drop_unfilled_hole(volume_unfilled_bbl, casing_or_annulus_cap_bbl_per_ft) -> int`
-Fluid level drop (ft) if hole is pulled without filling.
+### `level_drop_unfilled_hole(volume_unfilled_bbl, casing_capacity_bbl_per_ft, pipe_displacement_bbl_per_ft) -> int`
+Fluid level drop (ft) if the hole is not filled: volume / (casing capacity - pipe displacement).
+Use steel displacement for dry (open) pipe, closed-end displacement for wet or plugged pipe, 0 with the pipe out.
 
 ---
 
