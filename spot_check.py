@@ -5,6 +5,7 @@ Usage:  python spot_check.py [workbook.xlsx]
 Finds each (sheet, row label) in column A via openpyxl, then compares the
 recalculated column-B value (via `formulas`) with the hand-computed answer.
 """
+import functools
 import sys
 
 import openpyxl
@@ -20,8 +21,7 @@ CHECKS = [
     ("Kill Sheet", "Kill mud weight (rounded up)", 14.3, 1e-9),
     ("Kill Sheet", "Initial circulating pressure (ICP)", 1250.0, 1e-9),
     ("Kill Sheet", "Final circulating pressure (FCP)", 858.0, 1e-9),
-    # rounding rule 2: a MAXIMUM rounds DOWN to whole psi (782.449 -> 782). The suite
-    # rounds it UP today - a known issue (KNOWN_ISSUES below).
+    # rounding rule 2: a MAXIMUM rounds DOWN to whole psi (782.449 -> 782) - audit M1
     ("Kill Sheet", "MAASP (initial, with current mud)", 782.0, 1e-9),
     # rounding rule 3: psi/step rounds DOWN ((1250-858)/1755*100 = 22.34 -> 22)
     ("Kill Sheet", "Pressure drop per 100 strokes (vertical well)", 22.0, 1e-9),
@@ -67,12 +67,55 @@ CHECKS = [
 
 # Checks whose expected (correct) value the workbook does not give yet. They are
 # reported as XFAIL and don't fail the run; if one starts passing (XPASS) the run
-# fails, so whoever fixes it removes the entry. Audit finding M1: the suite rounds
-# MAASP up, while the Python engine and rounding rule 2 round it down.
-KNOWN_ISSUES = {
-    ("Kill Sheet", "MAASP (initial, with current mud)"): "audit M1: suite rounds MAASP up",
-    ("Kill Sheet - Subsea", "Dynamic MAASP (circulating up choke line)"): "audit M1: suite rounds MAASP up",
-}
+# fails, so whoever fixes it removes the entry. (Empty: audit M1, MAASP rounding,
+# is fixed.)
+KNOWN_ISSUES: dict = {}
+
+
+@functools.lru_cache(maxsize=2)
+def _model(path):
+    """The workbook as a `formulas` model (cached: loading takes several seconds)."""
+    import formulas
+
+    return formulas.ExcelModel().loads(path).finish()
+
+
+@functools.lru_cache(maxsize=2)
+def _calculate(path):
+    """The workbook and its recalculated values (cached)."""
+    return openpyxl.load_workbook(path), _model(path).calculate()
+
+
+def value(path, sheet, label):
+    """(address, calculated value) of the row labelled `label`; (None, None) if missing."""
+    wb, sol = _calculate(path)
+    ws = wb[sheet]
+    found = next((row[0].row for row in ws.iter_rows(min_col=1, max_col=1) if row[0].value == label), None)
+    if found is None:
+        return None, None
+    addr = f"B{found}"
+    book = path.replace("\\", "/").split("/")[-1]
+    try:
+        return addr, sol[f"'[{book}]{sheet.upper()}'!{addr}"].value[0, 0]
+    except KeyError:
+        return addr, None
+
+
+def calculate_with(path, sheet, inputs, outputs):
+    """Recalculate one sheet with some labelled cells overridden.
+
+    inputs: {label: value}; outputs: [label]. Returns {label: calculated value}.
+    """
+    wb, _sol = _calculate(path)
+    ws = wb[sheet]
+    book = path.replace("\\", "/").split("/")[-1]
+
+    def ref(label):
+        row = next(r[0].row for r in ws.iter_rows(min_col=1, max_col=1) if r[0].value == label)
+        return f"'[{book}]{sheet.upper()}'!B{row}"
+
+    sol = _model(path).calculate(inputs={ref(k): v for k, v in inputs.items()}, outputs=[ref(k) for k in outputs])
+    return {k: sol[ref(k)].value[0, 0] for k in outputs}
 
 
 def evaluate(path):
@@ -81,23 +124,10 @@ def evaluate(path):
     Each result is (sheet, label, address, got, expected, tol, ok); address and got
     are None when the label or cell is missing.
     """
-    import formulas
-
-    wb = openpyxl.load_workbook(path)
-    xl = formulas.ExcelModel().loads(path).finish()
-    sol = xl.calculate()
-    book = path.replace("\\", "/").split("/")[-1]
     results = []
     for sheet, label, expected, tol in CHECKS:
-        ws = wb[sheet]
-        found = next((row[0].row for row in ws.iter_rows(min_col=1, max_col=1) if row[0].value == label), None)
-        if found is None:
-            results.append((sheet, label, None, None, expected, tol, False))
-            continue
-        addr = f"B{found}"
-        try:
-            got = sol[f"'[{book}]{sheet.upper()}'!{addr}"].value[0, 0]
-        except KeyError:
+        addr, got = value(path, sheet, label)
+        if got is None:
             results.append((sheet, label, addr, None, expected, tol, False))
             continue
         ok = abs(got - expected) <= tol * max(1.0, abs(expected))

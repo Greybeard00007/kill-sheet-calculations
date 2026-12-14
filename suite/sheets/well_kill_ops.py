@@ -38,9 +38,9 @@ def build(wb):
     tburst = c.inp("Tubing burst rating (derated)", 7700, "psi", fmt="#,##0",
                    note="Derate for wear/corrosion and apply design factor before entering here.")
     whrate = c.inp("Wellhead / tree working pressure", 10000, "psi", fmt="#,##0")
-    pallow = c.out("Maximum allowable surface pressure", f"ROUNDUP(ROUND(MIN({tburst},{whrate}),6),0)",
+    pallow = c.out("Maximum allowable surface pressure", f"ROUNDDOWN(ROUND(MIN({tburst},{whrate}),6),0)",
                    "psi", fmt="#,##0",
-                   note="Rounding rule: maximized values round UP to whole psi.")
+                   note="Rounding rule: a maximum allowable pressure rounds DOWN to whole psi (1000.9 -> 1000), so the limit is never overstated.")
     c.out("Surface pressure check",
           f'IF(MAX({pstart},{pend})<={pallow},"OK","EXCEEDS TUBING/WELLHEAD LIMIT - do not bullhead")',
           None, fmt="@")
@@ -64,8 +64,8 @@ def build(wb):
     fgrad = c.inp("Fracture gradient at perfs", 0.75, "psi/ft", fmt="0.000")
     pfrac = c.out("Fracture pressure at perfs", f"{fgrad}*{tvd}", "psi", fmt="#,##0")
     psmax = c.out("Max surface pressure to stay below frac",
-                  f"ROUNDUP(ROUND({pfrac}-0.052*{kwm}*{tvd}+{pfric},6),0)", "psi", fmt="#,##0",
-                  note="Rounding rule: maximized values round UP to whole psi.")
+                  f"ROUNDDOWN(ROUND({pfrac}-0.052*{kwm}*{tvd}+{pfric},6),0)", "psi", fmt="#,##0",
+                  note="Rounding rule: a maximum allowable pressure rounds DOWN to whole psi (1000.9 -> 1000), so the limit is never overstated.")
     c.out("Frac check at start-of-job pressure",
           f'IF({pstart}<={psmax},"OK - below frac","ABOVE FRAC - reduce rate or accept fracturing")',
           None, fmt="@")

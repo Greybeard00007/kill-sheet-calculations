@@ -76,7 +76,7 @@ def build(wb):
     po = c.inp("Pump output", 0.0997, "bbl/stk", fmt="0.00000")
     spm = c.inp("Pump speed", 60, "spm", fmt="#,##0")
     v1 = c.out("String volume", f"{cap}*{ls}", "bbl", fmt="#,##0.0")
-    s1 = c.out("Surface-to-bit strokes", f"ROUNDUP(ROUND({v1}/{po},6),0)", "stk", fmt="#,##0")
+    s1 = c.out("Surface-to-bit strokes", f"ROUND(ROUND({v1}/{po},6),0)", "stk", fmt="#,##0")
     t1 = c.out("Surface-to-bit time", f"{s1}/{spm}", "min", fmt="0.0")
 
     c = sb.calc("Bottoms-Up Strokes & Lag Time",
@@ -87,7 +87,7 @@ def build(wb):
     po = c.inp("Pump output", 0.0997, "bbl/stk", fmt="0.00000")
     spm = c.inp("Pump speed", 60, "spm", fmt="#,##0")
     v2 = c.out("Annular volume", f"{cap}*{la}", "bbl", fmt="#,##0.0")
-    s2 = c.out("Bottoms-up strokes", f"ROUNDUP(ROUND({v2}/{po},6),0)", "stk", fmt="#,##0")
+    s2 = c.out("Bottoms-up strokes", f"ROUND(ROUND({v2}/{po},6),0)", "stk", fmt="#,##0")
     t2 = c.out("Bottoms-up (lag) time", f"{s2}/{spm}", "min", fmt="0.0")
 
     c = sb.calc("Total Circulation (Surface-to-Surface)",
