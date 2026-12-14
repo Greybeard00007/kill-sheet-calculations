@@ -90,13 +90,15 @@ def add_status_formatting(ws):
             formula=[f'AND(ISTEXT({anchor}),LEFT({anchor},3)="OK ")'], font=GREEN_FONT))
 
 
-def main():
+def build_workbook(verbose=False):
+    """Build the whole workbook in memory and return it."""
     wb = Workbook()
     wb.remove(wb.active)
     for mod_name in SHEET_MODULES:
         mod = importlib.import_module(f"suite.sheets.{mod_name}")
         mod.build(wb)
-        print(f"  built {mod_name}")
+        if verbose:
+            print(f"  built {mod_name}")
     from suite.sheets import cover
     cover.build(wb)
     for ws in wb.worksheets:
@@ -106,6 +108,11 @@ def main():
         ws.protection.sheet = True
         ws.protection.formatColumns = False
         ws.protection.formatRows = False
+    return wb
+
+
+def main():
+    wb = build_workbook(verbose=True)
     wb.save(OUT)
     print(f"Saved {OUT} ({len(wb.sheetnames)} sheets)")
 
