@@ -24,6 +24,8 @@ MUST FIX items M1-M5 are still open; see the status table in the README.
   2.38 times too slow (878 instead of 2,090 ft/hr in 12 ppg mud); the made-up
   "Zukoski" inclination factor is replaced by Hasan & Kabir, applied as a vertical rate;
   a horizontal hole gives no arrival time instead of a fake one.
+- **Cement plug (audit M3):** the mud displacement subtracts the spacer behind the
+  cement (126.4 bbl, not 135.3, on the test plug), as the Excel sheet already did.
 - **Excel suite (audit M1):** MAASP and other maximum allowable pressures round down,
   kill mud weight to the next 0.1, strokes to the nearest, as in the engine.
 - **Code:** the long sheet builders in `kill_sheet.py` split into helpers (outputs

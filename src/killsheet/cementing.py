@@ -17,8 +17,11 @@ Physical Model:
          h_balanced = V_slurry / (Capacity_pipe + Capacity_annulus)
     3. Balanced Spacer Behind (U-tube Hydrostatic Balance):
          V_spacer_behind = V_spacer_ahead x (Capacity_pipe / Capacity_annulus)
-    4. Displacement Volume (to top of balanced plug):
-         V_disp = (Bottom_MD - h_balanced) x Capacity_pipe
+    4. Displacement Volume (mud behind the spacer, to balance the plug):
+         V_disp = (Bottom_MD - h_balanced) x Capacity_pipe - V_spacer_behind
+       The spacer behind the cement fills the pipe above the cement too, so it is
+       subtracted; without it the plug is over-displaced and U-tubes when the pipe
+       is pulled.
     5. Cement Sacks:
          Sacks = (V_slurry x 5.61458 cu ft/bbl) / Slurry_Yield_cu_ft_per_sk
 """
@@ -88,16 +91,22 @@ def displacement_volume_to_plug_top_bbl(
     workstring_bottom_md_ft: float,
     balanced_plug_height_ft: float,
     pipe_capacity_bbl_per_ft: float,
+    spacer_behind_bbl: float = 0.0,
 ) -> float:
-    """Calculates mud displacement volume to place top of cement at balanced height inside pipe.
+    """Mud to pump behind the spacer so the plug is balanced, bbl.
 
-        V_disp = (Bottom_MD - h_balanced) x C_pipe
+        V_disp = (Bottom_MD - h_balanced) x C_pipe - V_spacer_behind
+
+    spacer_behind_bbl: the spacer pumped behind the cement (it fills pipe above the cement
+    too). Leave at 0 only when no spacer follows the cement.
     """
     if workstring_bottom_md_ft <= balanced_plug_height_ft:
         raise ValueError(
             f"Workstring bottom ({workstring_bottom_md_ft} ft) must be deeper than plug height ({balanced_plug_height_ft} ft)."
         )
-    disp = (workstring_bottom_md_ft - balanced_plug_height_ft) * pipe_capacity_bbl_per_ft
+    disp = (workstring_bottom_md_ft - balanced_plug_height_ft) * pipe_capacity_bbl_per_ft - spacer_behind_bbl
+    if disp <= 0:
+        raise ValueError("The spacer behind fills the pipe above the plug: no mud displacement is left.")
     return round_to_tenth(disp)
 
 
@@ -138,7 +147,7 @@ def balanced_cement_plug_summary(
     v_slurry = cement_slurry_volume_bbl(plug_len, hole_capacity_bbl_per_ft, excess_percent)
     h_bal = balanced_plug_height_ft(v_slurry, pipe_capacity_bbl_per_ft, annular_capacity_bbl_per_ft)
     v_behind = balanced_spacer_behind_bbl(spacer_ahead_bbl, pipe_capacity_bbl_per_ft, annular_capacity_bbl_per_ft)
-    v_disp = displacement_volume_to_plug_top_bbl(plug_bottom_md_ft, h_bal, pipe_capacity_bbl_per_ft)
+    v_disp = displacement_volume_to_plug_top_bbl(plug_bottom_md_ft, h_bal, pipe_capacity_bbl_per_ft, v_behind)
     mix = calculate_cement_sacks_and_water(v_slurry, slurry_yield_cu_ft_per_sk, mix_water_gal_per_sk)
 
     return {

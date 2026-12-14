@@ -1,5 +1,6 @@
 """Unit tests for balanced cement plugs, spacer balance, and displacement calculations."""
 
+import pytest
 
 from killsheet.cementing import (
     balanced_cement_plug_summary,
@@ -37,6 +38,13 @@ def test_displacement_volume():
     # C_pipe = 0.0178 bbl/ft -> V_disp = 7500 * 0.0178 = 133.5 bbl
     v_disp = displacement_volume_to_plug_top_bbl(8000.0, 500.0, 0.0178)
     assert v_disp == 133.5
+    # with 7.9 bbl of spacer behind the cement: 133.5 - 7.9 = 125.6 bbl of mud
+    assert displacement_volume_to_plug_top_bbl(8000.0, 500.0, 0.0178, spacer_behind_bbl=7.9) == 125.6
+
+
+def test_spacer_behind_cannot_exceed_the_pipe_above_the_plug():
+    with pytest.raises(ValueError):
+        displacement_volume_to_plug_top_bbl(1000.0, 500.0, 0.0178, spacer_behind_bbl=9.0)
 
 
 def test_cement_sacks_and_water():
@@ -58,5 +66,11 @@ def test_balanced_cement_plug_summary():
     assert rep["slurry_volume_bbl"] > 20.0
     assert rep["balanced_plug_height_with_pipe_ft"] > 350.0
     assert rep["balanced_spacer_behind_bbl"] > 0
-    assert rep["displacement_volume_bbl"] > 100.0
+    # Hand-worked (audit M3): slurry 500 x 0.0459 = 22.95 -> 23.0 bbl;
+    # h = 23.0 / (0.0178 + 0.0400) = 397.9 ft; spacer behind = 20 x 0.0178 / 0.0400 = 8.9 bbl;
+    # mud = (8,000 - 397.9) x 0.0178 - 8.9 = 135.3 - 8.9 = 126.4 bbl (not 135.3)
+    assert rep["slurry_volume_bbl"] == 23.0
+    assert rep["balanced_plug_height_with_pipe_ft"] == 397.9
+    assert rep["balanced_spacer_behind_bbl"] == 8.9
+    assert rep["displacement_volume_bbl"] == 126.4
     assert rep["sacks_cement"] > 0

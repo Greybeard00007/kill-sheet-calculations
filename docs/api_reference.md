@@ -289,8 +289,8 @@ Height of balanced cement plug with workstring in place ($h = \frac{V}{C_{\text{
 ### `balanced_spacer_behind_bbl(spacer_ahead_bbl, pipe_capacity_bbl_per_ft, annular_capacity_bbl_per_ft) -> float`
 Sizes spacer volume behind cement to achieve identical hydrostatic column height and prevent U-tubing.
 
-### `displacement_volume_to_plug_top_bbl(workstring_bottom_md_ft, balanced_plug_height_ft, pipe_capacity_bbl_per_ft) -> float`
-Displacement volume to place cement top at balanced height inside pipe.
+### `displacement_volume_to_plug_top_bbl(workstring_bottom_md_ft, balanced_plug_height_ft, pipe_capacity_bbl_per_ft, spacer_behind_bbl=0.0) -> float`
+Mud to pump behind the spacer to balance the plug: $(D - h)\,C_{\text{pipe}} - V_{\text{spacer behind}}$.
 
 ### `balanced_cement_plug_summary(...) -> dict`
 Comprehensive plug placement schedule including slurry barrels, dry cement sacks, mix water, and displacement.
