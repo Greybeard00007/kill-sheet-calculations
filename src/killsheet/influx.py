@@ -14,18 +14,25 @@ Physical Model:
       P_influx_gradient = 0.052 x OMW - (SICP - SIDPP) / H_influx
       Influx Density (ppg) = Influx Gradient / 0.052
 
-  Classifies kicking fluid type:
-    - Gas / Dry Methane (< 1.5 ppg)
-    - Wet Gas / Condensate (1.5 - 3.5 ppg)
-    - Oil (3.5 - 7.0 ppg)
-    - Saltwater / Formation Brine (> 7.0 ppg)
+  The influx height comes from the pit gain and the annulus it occupies, filled bit up.
+  Give the annulus as sections (capacity, length) bottom up when the influx may be taller
+  than the BHA; a single capacity assumes it all sits around the BHA.
 
-  Computes real gas deviation factor (Z-factor) via Beggs-Brill & Sutton correlations,
-  and gas formation volume factor (Bg).
+  Classifies kicking fluid type (equivalent density):
+    - Gas (Dry / Methane):            <= 1.5 ppg
+    - Gas / Condensate:               1.5 - 3.5 ppg   (is_gas is True up to here)
+    - Oil:                            3.5 - 7.0 ppg
+    - Saltwater / Formation Water:    7.0 - 9.5 ppg
+    - Heavy Brine / Mineralized Fluid: > 9.5 ppg
+
+  Computes the real gas deviation factor (Z-factor) with the Beggs & Brill explicit
+  correlation, using Standing's (1977) natural-gas pseudo-critical properties, and the
+  gas formation volume factor (Bg).
 """
 
 import math
-from typing import Any, Dict
+import warnings
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from killsheet.formulas import PSI_PER_FT_PER_PPG
 from killsheet.rounding import (
@@ -41,19 +48,30 @@ OIL_MAX_PPG = 7.0
 SALTWATER_MAX_PPG = 9.5
 
 
-def influx_height_ft(pit_gain_bbl: float, annular_capacity_bbl_per_ft: float) -> float:
-    """Calculates height of influx bubble in the annulus (ft).
+def influx_height_ft(pit_gain_bbl: float, annular_capacity_bbl_per_ft: Optional[float] = None,
+                     annulus_bottom_up: Optional[Sequence[Tuple[float, float]]] = None) -> float:
+    """Calculates height of influx bubble in the annulus (ft), rounded to 0.1 ft.
 
     Args:
         pit_gain_bbl: Pit volume gain at shut-in (bbl).
-        annular_capacity_bbl_per_ft: Annular capacity around BHA or drill collars (bbl/ft).
-
-    Returns:
-        Influx height in feet, rounded to 0.1 ft.
+        annular_capacity_bbl_per_ft: One annular capacity (bbl/ft), around the BHA.
+        annulus_bottom_up: Or the annulus as (capacity bbl/ft, length ft) sections from the
+            bit up (e.g. DC, then HWDP, then DP). The influx fills them in order. If it is
+            taller than all the sections, the last capacity is used for the rest.
     """
     if pit_gain_bbl <= 0:
         raise ValueError(f"Pit gain must be positive (got {pit_gain_bbl} bbl).")
-    if annular_capacity_bbl_per_ft <= 0:
+    if annulus_bottom_up:
+        height, left = 0.0, pit_gain_bbl
+        for capacity, length in annulus_bottom_up:
+            if capacity <= 0 or length <= 0:
+                raise ValueError("Each annulus section needs a capacity and length greater than 0.")
+            if left <= capacity * length:
+                return round_to_tenth(height + left / capacity)
+            height += length
+            left -= capacity * length
+        return round_to_tenth(height + left / annulus_bottom_up[-1][0])
+    if annular_capacity_bbl_per_ft is None or annular_capacity_bbl_per_ft <= 0:
         raise ValueError(f"Annular capacity must be positive (got {annular_capacity_bbl_per_ft} bbl/ft).")
     return round_to_tenth(pit_gain_bbl / annular_capacity_bbl_per_ft)
 
@@ -120,7 +138,10 @@ def classify_influx_type(density_ppg: float) -> str:
 
 
 def gas_pseudocritical_properties(gas_gravity: float = 0.65) -> Dict[str, float]:
-    """Calculates pseudocritical temperature (°R) and pressure (psia) for natural gas via Sutton correlations.
+    """Pseudo-critical temperature (°R) and pressure (psia) of a natural gas, Standing (1977).
+
+        T_pc = 168 + 325 x SG - 12.5 x SG^2
+        P_pc = 677 + 15 x SG - 37.5 x SG^2
 
     Args:
         gas_gravity: Specific gravity of natural gas relative to air (default 0.65).
@@ -140,7 +161,10 @@ def gas_z_factor(
     temperature_deg_f: float,
     gas_gravity: float = 0.65,
 ) -> float:
-    """Calculates real gas compressibility deviation factor (Z-factor) via Beggs-Brill & Sutton correlations.
+    """Real gas deviation factor (Z) by Beggs & Brill, with Standing's pseudo-critical properties.
+
+    Beggs & Brill is not defined at a pseudo-reduced temperature of 0.92 or below. Such
+    a value is raised to 0.921 and a RuntimeWarning is issued; treat the Z as rough.
 
     Args:
         pressure_psig: Reservoir or wellbore pressure in psig.
@@ -163,6 +187,11 @@ def gas_z_factor(
     p_pr = p_psia / pc["p_pc_psia"]
 
     if t_pr <= 0.92:
+        warnings.warn(
+            f"Pseudo-reduced temperature {t_pr:.3f} is outside the Beggs & Brill range (> 0.92); "
+            "raised to 0.921, so the Z-factor is only a rough estimate.",
+            RuntimeWarning, stacklevel=2,
+        )
         t_pr = 0.921
 
     # Beggs and Brill explicit correlation
@@ -209,19 +238,25 @@ def characterize_kick(
     sidpp_psi: float,
     sicp_psi: float,
     pit_gain_bbl: float,
-    annular_capacity_bbl_per_ft: float,
+    annular_capacity_bbl_per_ft: Optional[float],
     original_mud_weight_ppg: float,
     bit_tvd_ft: float,
     temperature_deg_f: float = 150.0,
     gas_gravity: float = 0.65,
+    annulus_bottom_up: Optional[Sequence[Tuple[float, float]]] = None,
 ) -> Dict[str, Any]:
     """Generates a complete engineering report characterizing the kick influx.
 
+    Give `annulus_bottom_up` (capacity, length) sections when the influx may be taller
+    than the BHA. Any warning (e.g. a Z-factor outside its correlation range) is listed
+    under "warnings".
+
     Returns:
         Dictionary with influx height, gradient, density, fluid type,
-        pore pressure, and gas Z-factor / Bg if gas.
+        pore pressure, gas Z-factor / Bg, and warnings.
     """
-    h_influx = influx_height_ft(pit_gain_bbl, annular_capacity_bbl_per_ft)
+    notes: List[str] = []
+    h_influx = influx_height_ft(pit_gain_bbl, annular_capacity_bbl_per_ft, annulus_bottom_up)
     g_influx = influx_gradient_psi_per_ft(sicp_psi, sidpp_psi, h_influx, original_mud_weight_ppg)
     rho_influx = influx_density_ppg(max(0.0, g_influx))
     fluid_type = classify_influx_type(rho_influx)
@@ -230,7 +265,10 @@ def characterize_kick(
         PSI_PER_FT_PER_PPG * original_mud_weight_ppg * bit_tvd_ft + sidpp_psi
     )
 
-    z = gas_z_factor(p_form, temperature_deg_f, gas_gravity)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        z = gas_z_factor(p_form, temperature_deg_f, gas_gravity)
+    notes.extend(str(w.message) for w in caught)
     bg = gas_formation_volume_factor_bg(p_form, temperature_deg_f, z)
 
     return {
@@ -243,4 +281,5 @@ def characterize_kick(
         "z_factor": z,
         "bg_cu_ft_per_scf": bg,
         "bg_bbl_per_mscf": round(bg * 1000.0 / 5.61458, 4),
+        "warnings": notes,
     }

@@ -87,3 +87,28 @@ def test_characterize_kick_report():
     assert "Gas" in report["fluid_type"]
     assert report["z_factor"] > 0
     assert report["bg_bbl_per_mscf"] > 0
+
+
+def test_influx_height_through_annulus_sections():
+    # 30 bbl: 600 ft of DC annulus at 0.0291 holds 17.46 bbl; the other 12.54 bbl
+    # goes up the HWDP annulus at 0.0459 -> 273.2 ft. Height = 873.2 ft.
+    assert influx_height_ft(30.0, annulus_bottom_up=[(0.0291, 600), (0.0459, 900)]) == 873.2
+    # A single capacity would have said 30 / 0.0291 = 1,030.9 ft
+    assert influx_height_ft(30.0, 0.0291) == 1030.9
+
+
+def test_z_factor_warns_when_clamped():
+    # 0.65 SG: T_pc = 168 + 211.25 - 5.28 = 373.97 R. At -40 F (419.67 R) Tpr = 1.12: no warning.
+    # At SG 1.9 (T_pc = 740.4 R) and 150 F (609.67 R), Tpr = 0.82: warning.
+    import warnings as w
+    with w.catch_warnings():
+        w.simplefilter("error")
+        gas_z_factor(3000.0, -40.0, 0.65)
+    with pytest.warns(RuntimeWarning, match="Beggs & Brill"):
+        gas_z_factor(3000.0, 150.0, 1.9)
+
+
+def test_characterize_kick_lists_warnings():
+    report = characterize_kick(sidpp_psi=500, sicp_psi=700, pit_gain_bbl=20, annular_capacity_bbl_per_ft=0.0459,
+                               original_mud_weight_ppg=12.0, bit_tvd_ft=10_000, gas_gravity=1.9)
+    assert any("Beggs & Brill" in note for note in report["warnings"])
