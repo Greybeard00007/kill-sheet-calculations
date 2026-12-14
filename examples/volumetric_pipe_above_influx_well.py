@@ -13,6 +13,7 @@ Run it with:  python examples/volumetric_pipe_above_influx_well.py
 """
 
 from kill_sheet_printer import print_volumetric_sheet
+
 from killsheet.volumetric import AVERAGE, LONGEST, SMALLEST  # noqa: F401
 from killsheet.volumetric_model import ANNULUS_AT_THE_GAS
 

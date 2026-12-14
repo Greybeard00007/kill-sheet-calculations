@@ -69,8 +69,8 @@ CASES = {
 
 
 def forecast(well):
-    sections = [(c, l) for _n, c, l in well["annulus_bottom_up"]]
-    td_md = well.get("td_md_ft") or sum(l for _c, l in sections)
+    sections = [(c, length) for _n, c, length in well["annulus_bottom_up"]]
+    td_md = well.get("td_md_ft") or sum(length for _c, length in sections)
     annulus = Annulus(sections, td_md, well.get("td_tvd_ft") or td_md, well.get("shoe_md_ft") or well["shoe_tvd_ft"],
                       well["shoe_tvd_ft"], well.get("key_points", ()))
     mud = mud_gradient(well["original_mud_weight_ppg"])

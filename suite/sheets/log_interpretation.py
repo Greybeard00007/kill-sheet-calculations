@@ -161,7 +161,7 @@ def build(wb):
                 eq="PHIE = PHIND x (1 - Vsh)",
                 note="Shale-corrected total porosity; uses the Larionov Tertiary "
                      "Vsh and neutron-density porosity from the blocks above.")
-    phie = c.out("Effective porosity (PHIE)", f"{phind}*(1-{vsh_lt})",
+    c.out("Effective porosity (PHIE)", f"{phind}*(1-{vsh_lt})",
                  "v/v", fmt="0.0000")
 
     # ------------------------------------------------------------ 6. Archie Sw

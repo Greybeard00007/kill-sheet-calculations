@@ -1,98 +1,115 @@
 # Kill Sheet Calculator
 
-[![Tests](https://github.com/kirk-keel/kill-sheet-calculations/actions/workflows/tests.yml/badge.svg)](https://github.com/kirk-keel/kill-sheet-calculations/actions/workflows/tests.yml)
+[![Tests](https://github.com/Greybeard00007/kill-sheet-calculations/actions/workflows/tests.yml/badge.svg)](https://github.com/Greybeard00007/kill-sheet-calculations/actions/workflows/tests.yml)
 
-A free Python kill sheet calculator for oilfield hands, using oilfield units
-(ppg, psi, ft, bbl, bbl/ft, spm, bbl/stk). Rounding follows the IADC WellSharp
-rules, with an extra safety factor on kill mud weight.
+A free kill sheet calculator for oilfield hands, in Python, using oilfield units
+(ppg, psi, ft, bbl, bbl/ft, spm, bbl/stk). Give it the well, the string, the annulus
+and the shut-in readings; it gives you the kill sheet: kill mud weight, ICP, FCP,
+MAMW, MAASP, strokes to every crossover, what to hold on which gauge, the step-down
+schedule and a forecast kill plot. Rounding follows the IADC WellSharp rules, with an
+extra safety factor on kill mud weight.
 
-**Version 0.1 is the simplest kill:** a vertical well, an untapered string
-(one drill pipe size plus a BHA of HWDP and drill collars), a surface BOP stack,
-and the Driller's method. Everything after that is built on top of it, one
-complication at a time. **Version 0.2** adds tapered strings, **version 0.3** adds
-deviated and horizontal wells, and **version 0.4** completes the Driller's method on a
-surface stack for every well and string type. **Version 0.5** adds Wait and Weight,
-**version 0.6** extends it to tapered strings, **version 0.7** to deviated and
-horizontal wells, and **version 0.8** completes Wait and Weight on a surface stack for
-every well and string type. **Version 0.9** adds the volumetric method and lubricate and
-bleed, **version 0.10** extends them to tapered strings, **version 0.11** to deviated
-and horizontal wells, and **version 0.12** completes them on a surface stack for every
-well and string type. **Version 0.13** adds bullheading while drilling, **version
-0.14** extends it to tapered strings, **version 0.15** to deviated and horizontal
-wells, and **version 0.16** completes bullheading on a surface stack for every well and
-string type. **Version 0.17** adds the reverse circulation kill for completion, workover
-and intervention (CWI) wells, **version 0.18** extends it to tapered tubing, **version
-0.19** to deviated and horizontal completions, and **version 1.0** to deviated and
-horizontal completions with tapered tubing.
+It covers five methods on a surface BOP stack - **Driller's, Wait and Weight,
+volumetric and lubricate and bleed, bullheading, and reverse circulation** - for
+vertical, deviated and horizontal wells with untapered and tapered strings. Every
+example well has a hand-worked test.
 
-**Version 1.0 completes the surface BOP stack:** all five methods - Driller's, Wait and
-Weight, volumetric and lubricate and bleed, bullheading, and reverse circulation - for
-vertical, deviated and horizontal wells with untapered and tapered strings. See the
-[roadmap](#roadmap).
+## The web page
 
-**Version 1.1 adds the safety margin and the web page.** Every Driller's and Wait and
-Weight kill now carries the team's safety margin (SF) from start-up to shut-in, checks the
-trapped pressure, bleeds it off and flow checks. The calculator also runs in your browser.
+The same calculator runs in your browser. **Nothing is sent anywhere: the page runs
+this project's own tested Python code (Pyodide), not a JavaScript copy of the
+formulas.** The first load takes a few seconds.
 
-**Version 1.5 adds Subsea BOP Well Control, SI Metric Support, Rig Tripping/Slug Modules, and Field Case Studies:**
-- **Subsea Well Control (`killsheet.subsea`):** Choke line friction (CLF), dynamic MAASP, choke pressure management during pump ramp-up ($SICP - CLF$), and riser disconnect overbalance / margin.
-- **Dual-Unit SI Metric API (`killsheet.si`):** Full SI metric wrapper ($\text{kg/m}^3$, $\text{kPa}$, $\text{bar}$, $\text{m}$, $\text{m}^3$) applying standard IADC safety factor rounding.
-- **Rig-Floor Tripping & Slugs (`killsheet.tripping`):** Heavy slug volumes for target dry-pipe height, U-tube pit gain, dry vs. wet pipe displacement, and unfilled fluid level drop.
-- **Field Case Studies (`notebooks/`):** Interactive Jupyter notebooks demonstrating Deepwater GoM kicks, Extended-Reach horizontal Wolfcamp lateral kills, and Volumetric off-bottom gas migration.
-
-**Version 1.6 adds Influx Characterization, Tubular Buckling, Wellbore Hydraulics, Rig Simulator CLI, and Web UI Quick Tools:**
-- **Influx Identification & Real Gas ($Z$-factor) (`killsheet.influx`):** Influx density, fluid type classification (Gas, Oil, Saltwater), Beggs-Brill & Sutton natural gas compressibility factor ($Z$), and formation volume factor ($B_g$).
-- **Tubular Buckling & Lockup Analysis (`killsheet.buckling`):** Paslay-Dawson critical sinusoidal buckling and Lubinski / Wu & Juvkam-Wold helical lockup limits for drill strings and coiled tubing in directional laterals.
-- **Wellbore Hydraulics & Jet Impact (`killsheet.hydraulics`):** Total Flow Area (TFA), nozzle exit velocity, bit pressure drop, Hydraulic Horsepower (HHP/HSI), Jet Impact Force (JIF), and Bingham Plastic annular ECD profiling.
-- **Gas Migration & Bubble Rise (`killsheet.gas_migration`):** Hydrodynamic Harmathy slip velocity, Zukoski inclination factor, pressure buildup rate ($\frac{dP}{dt}$), and critical arrival times to shoe and surface.
-- **Casing Design & Biaxial Collapse Derating (`killsheet.casing_design`):** API Barlow internal yield burst rating (with 87.5% wall tolerance), API 5C3 tension-derated collapse resistance, and well control load checks.
-- **Balanced Cement Plugs (`killsheet.cementing`):** Slurry volume, balanced plug height with pipe in hole, spacer balancing for U-tube equilibrium, displacement volume, and dry sack requirements.
-- **Interactive Rig Simulator CLI (`killsheet simulate`):** Step-by-step well kill console tracking mud fronts, target drill pipe step-downs, dynamic shoe pressure against MAASP, and BHP formation balance.
-- **Web UI Export Toolbar & Quick Tools Modal:** One-click CSV and Markdown download buttons plus 7 dedicated quick-tool calculation panels in the browser.
-- **MkDocs Material Documentation:** Interactive static site configuration with LaTeX equations and Mermaid architectural diagrams.
-
-### **[Open the web page](https://kirk-keel.github.io/kill-sheet-calculations/)**
-
-- Pick one of 36 example wells (Driller's, Wait and Weight, volumetric and lubricate and
-  bleed, bullheading, reverse circulation - vertical, deviated and horizontal, untapered and
-  tapered) and change any input.
-  The sheet recalculates as you type.
+- Pick one of 36 example wells and change any input; the sheet recalculates as you type.
 - Page 1: well schematic, kill mud weight, ICP, FCP, MAMW, MAASP, volumes in bbl and strokes.
-- Page 2: the kill plot (forecast drill pipe and casing pressure, vertical wells) and the
-  kill steps and schedules, with an **Actual** column to record the gauge readings.
-  Bullheading: the chart of string and annulus max pressures, with **Actual string** and
-  **Actual annulus** columns. Reverse circulation: the completion schematic, SITP / SICP to
-  expect, the annulus limits, the kill steps and the annulus pump pressure schedule.
-- **Print kill sheet** prints it on paper. A link like
-  `.../kill-sheet-calculations/#wait_and_weight_well` opens a chosen well.
-- Nothing is sent anywhere: the page runs this project's own tested Python code
-  in your browser (Pyodide). The first load takes a few seconds.
+- Page 2: the kill plot (forecast drill pipe and casing pressure) and the kill steps and
+  schedules, with an **Actual** column to record the gauge readings. Bullheading: the
+  chart of string and annulus max pressures. Reverse circulation: the completion
+  schematic, SITP / SICP to expect, the annulus limits and the pump pressure schedule.
+- **Print kill sheet** prints it on paper. A link ending `#wait_and_weight_well` opens a
+  chosen well.
 
-## 45-Module Drilling, Completion & Well Intervention (CWI) Suite (`suite/`)
+**[Open the web page](https://greybeard00007.github.io/kill-sheet-calculations/)** - it is
+published by GitHub Actions after the tests pass on main. To run it locally:
 
-In addition to the browser-based Pyodide kill sheet calculator (`src/killsheet/`), this repository includes the full **45-worksheet Petroleum Engineering Calculator Suite** (`suite/sheets/`, `build.py`, `petroleum_engineering_suite.xlsx`) covering **26 Completion, Production & Well Intervention (CWI) calculators** and **19 Drilling & Well Control calculators**, with automatic US-Oilfield ↔ SI dual-unit mirroring and automated formula verification (`verify.py`, `spot_check.py`, `stress_test.py`):
+```bash
+python web/build_site.py
+python -m http.server --directory _site    # then open http://localhost:8000
+```
 
-| Category | Modules (`suite/sheets/`) |
+## A worked example
+
+The baseline well - vertical, 5" drill pipe, HWDP and collars, 8-1/2" hole, surface
+stack, Driller's method - from `python examples/example_well.py`:
+
+```
+Kill mud weight                  11.5 ppg
+Initial circulating pressure    1,400 psi
+Final circulating pressure        829 psi
+Max allowable mud weight         14.6 ppg
+MAASP (original mud)            1,124 psi
+Surface to bit                  1,627 stks
+Bit to surface                  4,557 stks
+```
+
+The full sheet, with crossovers and both circulations, is under
+[Example output](#example-output).
+
+## Status: what is checked and what isn't
+
+The kill sheet itself (`v0.1` to `v1.4`, October 6-11, 2026) was built one
+complication at a time, each step with hand-worked tests confirmed before the code. It
+is the strongest part of the project.
+
+The later additions - the Excel suite (October 20, 2026) and the `v1.5` / `v1.6`
+modules (October 22) - came in two large AI-assisted commits and have not had the same
+step-by-step checking. Their state after the December 2026 audit:
+
+| Module | State |
+| --- | --- |
+| `kick_tolerance` | Shoe and bottom (BHA) cases and the inverse LOT, with hand-worked tests (audit fix S1) |
+| `casing_design` | API 5C3 collapse regimes, Ypa tension derating, von Mises; matches 7 published ratings within 6 psi (S2) |
+| `influx` | Standing pseudo-criticals, kick height through annulus sections; hand-worked tests (N1) |
+| `buckling` | Sinusoidal limit carries the vertical Lubinski floor; hand-worked tests (N2) |
+| `si` | Native metric rounding (kg/m³ up to the next 10); hand-worked tests (N3) |
+| `tripping` | Unfilled-hole level drop uses casing capacity less pipe displacement (N4) |
+| `hydraulics` | Bit hydraulics and annular loss hand-worked; warns when annular flow is turbulent (N5) |
+| `gas_migration` | Harmathy rise velocity with g_c, matches a hand-worked SI value; Hasan & Kabir inclination (audit fix M2) |
+| `cementing` | Plug displacement subtracts the spacer behind; hand-worked test (M3) |
+| `simulator` | Runs on the kill sheet's own kill plot for its method; BHP and shoe follow the choke the crew holds; tested on all 12 kill sheet example wells (M4) |
+| `subsea`, `export` | Not hand-checked yet |
+| Excel suite (`suite/`) | Rounds like the engine (MAASP down, KMW to the next 0.1, strokes nearest), checked against `killsheet.formulas` (M1). The other sheets are formula-checked (`verify.py`, spot checks, 10 stress wells) but not all hand-worked |
+
+The hand-worked values in the audit fixes were worked by the AI-assisted session and
+reviewed by Kirk on 2026-12-14.
+
+## The Excel suite (`suite/`)
+
+The repository also builds a 45-sheet Excel workbook, `petroleum_engineering_suite.xlsx`
+(`python build.py`), with live formula cells for drilling, well control, completions and
+well intervention (CWI). `verify.py` recalculates every cell with the `formulas`
+library and checks there are no Excel errors, `spot_check.py` compares results with
+hand-worked values, and `stress_test.py` runs ten wells through it. CI also checks
+that the committed workbook is what `build.py` makes (`check_workbook.py`). See the
+status table above for what has been checked.
+
+| Category | Sheets (`suite/sheets/`) |
 | --- | --- |
 | **Well Intervention (CWI)** | `coiled_tubing`, `wireline`, `snubbing`, `well_kill_ops`, `rig_up`, `fishing`, `procedure_intervention` |
 | **Completions & Artificial Lift** | `completion_fluids`, `tubing_packers`, `tubing_stress`, `perforating`, `stimulation`, `inflow`, `nodal`, `esp_design`, `gas_lift`, `rod_pump`, `completion_design`, `prod_chemistry`, `completion_equipment`, `advanced_completions`, `procedure_completion` |
 | **Drilling & Well Control** | `mud_hydrostatics`, `capacities`, `kill_sheet`, `kill_form`, `subsea_kill`, `well_control`, `hydraulics`, `bit_hydraulics`, `drill_string`, `directional`, `directional_survey`, `torque_drag`, `hole_cleaning`, `trip_schedule`, `pressure_window`, `log_interpretation`, `cementing`, `casing_design`, `procedure_drilling` |
 | **Reference & Schematics** | `cover`, `well_data`, `tubular_library`, `units`, `wellbore_schematic` |
 
-```bash
-pip install -e ".[dev,suite]"
-python build.py        # regenerates petroleum_engineering_suite.xlsx (45 sheets)
-pytest -q              # runs all killsheet + 45-sheet CWI/Drilling suite tests
-```
-
 ## Why I built it
 
 I built this calculator as a free resource for oilfield hands to plan and kill
 all types of wells using every well control technique at their disposal.
 
-## Engineering Principles & Portfolio Technical Highlights
+The version history is in [CHANGELOG.md](CHANGELOG.md).
 
-This project adheres strictly to **IADC WellSharp** and classical petroleum engineering principles without shortcuts or calculation placeholders:
+## Engineering principles
+
+The calculations follow the **IADC WellSharp** conventions and classical petroleum engineering:
 
 - **Strict Segregation of TVD vs. MD:**
   - Hydrostatic head and pressure gradients are governed strictly by **True Vertical Depth (TVD)**:
@@ -106,7 +123,7 @@ This project adheres strictly to **IADC WellSharp** and classical petroleum engi
   - In horizontal wells, a linear Wait & Weight step-down schedule against strokes is physically invalid. Hydrostatic pressure gain halts once kill mud enters the horizontal lateral (TVD remains constant), whereas drill string friction continues to accumulate.
   - The calculator computes drill pipe pressure from the true vertical depth of the kill mud front:
     $$P_{\text{DP}} = \text{ICP} - \left[ \text{SIDPP} \times \frac{\text{TVD}_{\text{front}}}{\text{Bit TVD}} - (\text{FCP} - \text{SCR}) \times \frac{\text{MD}_{\text{front}}}{\text{Bit MD}} \right]$$
-    This accurately models pressure bottoming out at the heel and climbing back up to FCP across the lateral.
+    This models pressure bottoming out at the heel and climbing back up to FCP across the lateral.
 - **Dynamic Single-Bubble Gas Migration Model:**
   - Models influx expansion using Boyle's Law ($P_1 V_1 = P_2 V_2$) at the top of the bubble.
   - Dynamically recalculates gas bubble height as it traverses diameter transitions in tapered strings and annular geometries.
@@ -146,7 +163,7 @@ This project adheres strictly to **IADC WellSharp** and classical petroleum engi
 You need Python 3.10 or newer.
 
 ```bash
-git clone https://github.com/kirk-keel/kill-sheet-calculations.git
+git clone https://github.com/Greybeard00007/kill-sheet-calculations.git
 cd kill-sheet-calculations
 pip install -e ".[dev]"
 
@@ -768,17 +785,19 @@ deviated/horizontal untapered, deviated/horizontal tapered.
 
 - [x] Safety margin, trapped-pressure bleed-off and flow check in Driller's and Wait and
   Weight (**v1.1**)
-- [x] [Web page](https://kirk-keel.github.io/kill-sheet-calculations/): Driller's, Wait and
-  Weight, volumetric and lubricate and bleed, every well and string type, printable (**v1.1**)
+- [x] Web page: Driller's, Wait and Weight, volumetric and lubricate and bleed, every well
+  and string type, printable (**v1.1**)
 - [x] Kill plot of forecast drill pipe and casing pressure, vertical wells (**v1.1**)
 - [x] Kill plot for deviated and horizontal wells (**v1.2**)
 - [x] Volumetric plot, and a schematic for volumetric sheets (**v1.3**)
-- [ ] Bullheading and reverse circulation on the web page
+- [x] Bullheading and reverse circulation on the web page (**v1.4**)
+- [x] GitHub Pages switched on (2026-12-14)
 
 ### Subsea BOP stack
 
 All of the above again, adding choke line friction, riser margin and choke line
-volumes and strokes:
+volumes and strokes. `killsheet.subsea` (v1.5) has the single formulas - choke line
+friction, dynamic MAASP, riser margin - but no subsea kill sheet yet:
 
 - [ ] Driller's method: all four well and string types
 - [ ] Wait and Weight: all four well and string types
@@ -848,14 +867,41 @@ web/
   index.html     the web page (draws the numbers, calculates nothing)
   app.py         runs the killsheet package in the browser (Pyodide); the example wells and inputs
   build_site.py  builds the page into _site/
-.github/workflows/tests.yml   runs the tests on every push
+  (later modules: subsea, si, tripping, kick_tolerance, influx, gas_migration,
+   casing_design, cementing, buckling, hydraulics, simulator, export, cli -
+   see the status table)
+suite/           the 45-sheet Excel workbook builder (build.py, check_workbook.py,
+                 verify.py, spot_check.py, stress_test.py)
+notebooks/       five case-study notebooks, run in CI
+.github/workflows/tests.yml   lint, types, tests, notebooks and workbook checks on every push
 .github/workflows/pages.yml   publishes the web page, only after the tests pass
 ```
 
 ## Testing
 
-The tests and every example kill sheet run automatically on GitHub on every push,
-on Python 3.10–3.14 (3.14 is the Python the web page runs in the browser). The badge at the top of this page shows whether they're passing.
+The tests, the five notebooks, every example kill sheet and the workbook checks run
+automatically on GitHub on every push, on Python 3.10–3.14 (3.14 is the Python the web
+page runs in the browser), after `ruff` and `mypy`. CI installs the exact dependency
+versions in `uv.lock`. The badge at the top of this page shows whether they're passing.
+
+```bash
+uv sync --extra dev --extra suite --extra verify    # or: pip install -e ".[dev,suite,verify]"
+pytest                                              # 790 tests
+pytest --nbmake notebooks
+```
+
+## Related repos
+
+Three of my public repos overlap. They were built separately and have not been
+reconciled, so the same calculation can give slightly different answers between them:
+
+- **This repo** - the step-by-step kill sheet (five methods, surface stack) and the web page.
+- [wellcontrol](https://github.com/Greybeard00007/wellcontrol) - a wider well control
+  engine and choke simulator; it has its own kill sheet, kick tolerance and subsea code.
+- [5kr-kill-sheet](https://github.com/Greybeard00007/5kr-kill-sheet) - a single-page
+  JavaScript kill sheet.
+
+Which one becomes the shared engine is not decided yet.
 
 ## Disclaimer
 

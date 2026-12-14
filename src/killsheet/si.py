@@ -8,15 +8,38 @@ Standards & Conventions:
   - Capacity: m3/m (1 bbl/ft = 0.5216119 m3/m)
   - Pump Output: m3/stroke (1 bbl/stk = 0.1589873 m3/stk)
 
-All calculations delegate to the tested IADC WellSharp rules in the core engine,
-guaranteeing consistent safety factor rounding and physics.
+Two kinds of function:
+
+  - The single-formula functions (kill_mud_weight_si, icp_si, fcp_si, mamw_si, maasp_si)
+    calculate natively in SI with the metric pressure constant
+        P (kPa) = 0.00981 x density (kg/m3) x depth (m)
+    and the metric rounding rules in rounding.py: KMW UP to the NEXT 10 kg/m3,
+    MAMW DOWN to 10 kg/m3, MAASP DOWN to whole kPa, ICP and FCP to the nearest kPa.
+
+  - kill_sheet_si() runs the full oilfield kill sheet (strokes, schedules, steps) on
+    converted inputs and converts the answers back. Its values follow the OILFIELD
+    rounding (0.1 ppg, whole psi), so its KMW, for example, can differ from
+    kill_mud_weight_si() by a few kg/m3. Each value is rounded half-up for display,
+    never with Python's round().
 """
 
-from killsheet import formulas
+from typing import Optional
+
 from killsheet.kill_sheet import kill_sheet
-from killsheet.rounding import round_to_whole_number
+from killsheet.rounding import (
+    round_down_to_ten,
+    round_down_to_whole_number,
+    round_to_hundredth,
+    round_to_tenth,
+    round_to_thousandth,
+    round_to_whole_number,
+    round_up_to_next_ten,
+)
 
 # Conversion factors (US Field -> SI)
+# Metric hydrostatic constant: kPa per metre per kg/m3 (g = 9.81 m/s2), as on metric kill sheets.
+KPA_PER_M_PER_KG_M3 = 0.00981
+
 PPG_TO_KG_M3 = 119.8264
 PSI_TO_KPA = 6.894757
 PSI_TO_BAR = 0.06894757
@@ -91,49 +114,50 @@ def m3_per_m_to_bbl_per_ft(m3_m: float) -> float:
 # ---------------------------------------------------------------------------
 # SI calculation functions
 # ---------------------------------------------------------------------------
-def kill_mud_weight_si(sidpp_kpa: float, tvd_m: float, original_mud_weight_kg_m3: float) -> float:
-    """Kill mud weight (kg/m3) calculated using IADC rules and returned in kg/m3.
+def kill_mud_weight_si(sidpp_kpa: float, tvd_m: float, original_mud_weight_kg_m3: float) -> int:
+    """Kill mud weight (kg/m3), rounded UP to the NEXT 10 kg/m3.
 
-    Internally converts to ppg/ft/psi to apply the standard IADC 0.1 ppg upward safety factor,
-    then returns the resulting density in kg/m3 (rounded to 1 decimal place).
+        KMW = OMW + SIDPP / (0.00981 x TVD)
     """
-    sidpp_psi = kpa_to_psi(sidpp_kpa)
-    tvd_ft = m_to_ft(tvd_m)
-    omw_ppg = kg_m3_to_ppg(original_mud_weight_kg_m3)
-    kmw_ppg = formulas.kill_mud_weight(sidpp_psi, tvd_ft, omw_ppg)
-    return round(ppg_to_kg_m3(kmw_ppg), 1)
+    if sidpp_kpa <= 0:
+        raise ValueError("SIDPP must be greater than 0 kPa. With a float in the string, bump it to read SIDPP.")
+    if tvd_m <= 0:
+        raise ValueError(f"TVD must be greater than 0 m (got {tvd_m}).")
+    if original_mud_weight_kg_m3 <= 0:
+        raise ValueError(f"Original mud weight must be greater than 0 kg/m3 (got {original_mud_weight_kg_m3}).")
+    return round_up_to_next_ten(original_mud_weight_kg_m3 + sidpp_kpa / (KPA_PER_M_PER_KG_M3 * tvd_m))
 
 
-def initial_circulating_pressure_si(sidpp_kpa: float, scr_pressure_kpa: float) -> float:
-    """Initial circulating pressure (ICP) in kPa.
+def initial_circulating_pressure_si(sidpp_kpa: float, scr_pressure_kpa: float) -> int:
+    """Initial circulating pressure (kPa), nearest kPa.
 
         ICP = SIDPP + SCR
     """
-    return round(sidpp_kpa + scr_pressure_kpa, 1)
+    return round_to_whole_number(sidpp_kpa + scr_pressure_kpa)
 
 
 def final_circulating_pressure_si(scr_pressure_kpa: float, kill_mud_weight_kg_m3: float,
-                                  original_mud_weight_kg_m3: float) -> float:
-    """Final circulating pressure (FCP) in kPa.
+                                  original_mud_weight_kg_m3: float) -> int:
+    """Final circulating pressure (kPa), nearest kPa.
 
-        FCP = SCR x (KMW / OMW)
+        FCP = SCR x (KMW / OMW)    (pass the rounded KMW)
     """
     if original_mud_weight_kg_m3 <= 0:
         raise ValueError("Original mud weight must be greater than 0.")
-    return round(scr_pressure_kpa * (kill_mud_weight_kg_m3 / original_mud_weight_kg_m3), 1)
+    return round_to_whole_number(scr_pressure_kpa * (kill_mud_weight_kg_m3 / original_mud_weight_kg_m3))
 
 
 def max_allowable_mud_weight_si(lot_pressure_kpa: float, shoe_tvd_m: float,
-                                test_mud_weight_kg_m3: float) -> float:
-    """Maximum allowable mud weight (MAMW) in kg/m3.
+                                test_mud_weight_kg_m3: float) -> int:
+    """Maximum allowable mud weight (kg/m3), rounded DOWN to 10 kg/m3.
 
-    Applies downward truncation per IADC principles.
+        MAMW = Test MW + LOT / (0.00981 x Shoe TVD)
     """
-    lot_psi = kpa_to_psi(lot_pressure_kpa)
-    shoe_ft = m_to_ft(shoe_tvd_m)
-    test_ppg = kg_m3_to_ppg(test_mud_weight_kg_m3)
-    mamw_ppg = formulas.max_allowable_mud_weight(lot_psi, shoe_ft, test_ppg)
-    return round(ppg_to_kg_m3(mamw_ppg), 1)
+    if shoe_tvd_m <= 0:
+        raise ValueError(f"Shoe TVD must be greater than 0 m (got {shoe_tvd_m}).")
+    if test_mud_weight_kg_m3 <= 0:
+        raise ValueError(f"Test mud weight must be greater than 0 kg/m3 (got {test_mud_weight_kg_m3}).")
+    return round_down_to_ten(test_mud_weight_kg_m3 + lot_pressure_kpa / (KPA_PER_M_PER_KG_M3 * shoe_tvd_m))
 
 
 # Aliases
@@ -143,16 +167,15 @@ mamw_si = max_allowable_mud_weight_si
 
 
 def maasp_si(max_allowable_mud_weight_kg_m3: float, current_mud_weight_kg_m3: float,
-             shoe_tvd_m: float) -> float:
-    """MAASP in kPa, rounded down to whole kPa.
+             shoe_tvd_m: float) -> int:
+    """MAASP (kPa), rounded DOWN to whole kPa.
 
-        MAASP = (Max MW - Current MW) x g x Shoe TVD
+        MAASP = (MAMW - Current MW) x 0.00981 x Shoe TVD    (pass the rounded MAMW)
     """
-    mamw_ppg = kg_m3_to_ppg(max_allowable_mud_weight_kg_m3)
-    cmw_ppg = kg_m3_to_ppg(current_mud_weight_kg_m3)
-    shoe_ft = m_to_ft(shoe_tvd_m)
-    maasp_psi = formulas.maasp(mamw_ppg, cmw_ppg, shoe_ft)
-    return round_to_whole_number(psi_to_kpa(maasp_psi))
+    if shoe_tvd_m <= 0:
+        raise ValueError(f"Shoe TVD must be greater than 0 m (got {shoe_tvd_m}).")
+    return round_down_to_whole_number(
+        (max_allowable_mud_weight_kg_m3 - current_mud_weight_kg_m3) * KPA_PER_M_PER_KG_M3 * shoe_tvd_m)
 
 
 def kill_sheet_si(title: str,
@@ -169,17 +192,21 @@ def kill_sheet_si(title: str,
                   drill_string_si: list[tuple[str, float, float]],
                   open_hole_annulus_si: list[tuple[str, float, float]],
                   cased_hole_annulus_si: list[tuple[str, float, float]],
-                  bit_md_m: float = None,
-                  shoe_md_m: float = None,
+                  bit_md_m: Optional[float] = None,
+                  shoe_md_m: Optional[float] = None,
                   key_points_si: tuple = (),
                   surface_line_volume_m3: float = 0,
                   method: str = "Driller's method",
                   step_method: str = "10 steps",
-                  sidpp_at_start_kpa: float = None,
-                  sicp_at_start_kpa: float = None,
-                  observed_icp_kpa: float = None,
-                  pit_gain_m3: float = None) -> dict:
-    """High-level kill sheet calculator using SI metric inputs, returning SI outputs."""
+                  sidpp_at_start_kpa: Optional[float] = None,
+                  sicp_at_start_kpa: Optional[float] = None,
+                  observed_icp_kpa: Optional[float] = None,
+                  pit_gain_m3: Optional[float] = None) -> dict:
+    """Full kill sheet from SI inputs, answers converted back to SI.
+
+    The sheet is worked in oilfield units with the oilfield rounding rules (see the
+    module docstring); the field-unit sheet is returned under "_field_units".
+    """
     # Convert inputs to oilfield units
     bit_tvd_ft = m_to_ft(bit_tvd_m)
     shoe_tvd_ft = m_to_ft(shoe_tvd_m)
@@ -241,20 +268,20 @@ def kill_sheet_si(title: str,
     return {
         "title": field_result["title"],
         "method": field_result["method"],
-        "kill_mud_weight_kg_m3": round(ppg_to_kg_m3(field_result["kill_mud_weight_ppg"]), 1),
-        "kill_mud_weight_sg": round(field_result["kill_mud_weight_ppg"] / 8.3454, 3),
-        "icp_kpa": round(psi_to_kpa(field_result["icp_psi"]), 1),
-        "icp_bar": round(psi_to_bar(field_result["icp_psi"]), 2),
-        "fcp_kpa": round(psi_to_kpa(field_result["fcp_psi"]), 1),
-        "fcp_bar": round(psi_to_bar(field_result["fcp_psi"]), 2),
-        "max_allowable_mud_weight_kg_m3": round(ppg_to_kg_m3(field_result["max_allowable_mud_weight_ppg"]), 1),
-        "maasp_original_kpa": round(psi_to_kpa(field_result["maasp_original_psi"]), 1),
-        "maasp_after_kill_kpa": round(psi_to_kpa(field_result["maasp_after_kill_psi"]), 1),
+        "kill_mud_weight_kg_m3": round_to_tenth(ppg_to_kg_m3(field_result["kill_mud_weight_ppg"])),
+        "kill_mud_weight_sg": round_to_thousandth(field_result["kill_mud_weight_ppg"] / 8.3454),
+        "icp_kpa": round_to_tenth(psi_to_kpa(field_result["icp_psi"])),
+        "icp_bar": round_to_hundredth(psi_to_bar(field_result["icp_psi"])),
+        "fcp_kpa": round_to_tenth(psi_to_kpa(field_result["fcp_psi"])),
+        "fcp_bar": round_to_hundredth(psi_to_bar(field_result["fcp_psi"])),
+        "max_allowable_mud_weight_kg_m3": round_to_tenth(ppg_to_kg_m3(field_result["max_allowable_mud_weight_ppg"])),
+        "maasp_original_kpa": round_to_tenth(psi_to_kpa(field_result["maasp_original_psi"])),
+        "maasp_after_kill_kpa": round_to_tenth(psi_to_kpa(field_result["maasp_after_kill_psi"])),
         "surface_to_bit_strokes": field_result["surface_to_bit_strokes"],
         "bit_to_shoe_strokes": field_result["bit_to_shoe_strokes"],
         "bit_to_surface_strokes": field_result["bit_to_surface_strokes"],
-        "drill_string_volume_m3": round(bbl_to_m3(ds_vol_bbl), 2),
-        "annulus_volume_m3": round(bbl_to_m3(ann_vol_bbl), 2),
-        "safety_margin_kpa": round(psi_to_kpa(field_result["safety_margin_psi"]), 1),
+        "drill_string_volume_m3": round_to_hundredth(bbl_to_m3(ds_vol_bbl)),
+        "annulus_volume_m3": round_to_hundredth(bbl_to_m3(ann_vol_bbl)),
+        "safety_margin_kpa": round_to_tenth(psi_to_kpa(field_result["safety_margin_psi"])),
         "_field_units": field_result,
     }

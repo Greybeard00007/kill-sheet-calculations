@@ -19,8 +19,8 @@ def build(wb):
     fg = c.inp("Fracture gradient at shoe (FG)", 14.5, "ppg", note="From LOT/FIT, as equivalent mud weight.")
     mw = c.inp("Current mud weight (MW)", 12.5, "ppg")
     ds = c.inp("Shoe TVD", 5000, "ft", fmt="#,##0")
-    c.out("MAASP", f"ROUNDUP(ROUND(0.052*({fg}-{mw})*{ds},6),0)", "psi", fmt="#,##0",
-          note="Rounding rule: maximized values round UP to whole psi (1000.1 -> 1001).")
+    c.out("MAASP", f"ROUNDDOWN(ROUND(0.052*(ROUNDDOWN(ROUND({fg},6),1)-{mw})*{ds},6),0)", "psi", fmt="#,##0",
+          note="Rounding rule: a maximum allowable pressure rounds DOWN to whole psi (1000.9 -> 1000), so the limit is never overstated.")
 
     c = sb.calc("Kick Tolerance (Volume Basis, Gas at Shoe)",
                 eq="H_max = [P_frac - P_form + 0.052 x MW x (TVD - TVD_shoe)] / (0.052 x MW - G_gas);  "
@@ -113,8 +113,8 @@ def build(wb):
     scrp = c.inp("Slow circulating rate pressure (SCRP)", 800, "psi", fmt="#,##0")
     vsys = c.inp("Active mud system volume", 1000, "bbl", fmt="#,##0")
     kmw_x = c.out("Kill mud weight (exact)", f"{mw}+{sidpp}/(0.052*{tvd})", "ppg", fmt="0.000")
-    kmw = c.out("Kill mud weight (KMW, rounded up)", f"ROUNDUP(ROUND({kmw_x}*10,6),0)/10", "ppg", fmt="0.0",
-                note="Rounding rule: kill weight fluid density rounds UP to the nearest 0.1 ppg.")
+    kmw = c.out("Kill mud weight (KMW, rounded up)", f"(ROUNDDOWN(ROUND({kmw_x}*10,6),0)+1)/10", "ppg", fmt="0.0",
+                note="Rounding rule: kill mud weight rounds UP to the NEXT 0.1 ppg - an exact 0.1 still steps up (11.40 -> 11.5).")
     c.out("Initial circulating pressure (ICP)", f"{scrp}+{sidpp}", "psi", fmt="#,##0")
     c.out("Final circulating pressure (FCP)", f"{scrp}*{kmw}/{mw}", "psi", fmt="#,##0")
     c.out("Barite required", f"1470*({kmw}-{mw})/(35-{kmw})*{vsys}/100", None, fmt="#,##0",

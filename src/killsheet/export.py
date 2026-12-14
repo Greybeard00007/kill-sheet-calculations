@@ -9,7 +9,7 @@ Provides serialization to:
 import csv
 import io
 import json
-from typing import Any, Iterable
+from typing import Any, Iterable, Optional
 
 
 def _sanitize_for_json(obj: Any) -> Any:
@@ -29,7 +29,7 @@ def to_json(data: dict, indent: int = 2) -> str:
     return json.dumps(clean_data, indent=indent)
 
 
-def schedule_to_csv(schedule_rows: Iterable[Any], filepath: str = None) -> str:
+def schedule_to_csv(schedule_rows: Iterable[Any], filepath: Optional[str] = None) -> str:
     """Exports a Wait & Weight pressure step-down schedule to CSV format.
 
     Each row includes: Strokes, Measured Depth (ft), True Vertical Depth (ft),

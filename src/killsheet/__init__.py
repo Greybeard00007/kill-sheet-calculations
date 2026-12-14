@@ -10,19 +10,21 @@ Wellbore hydraulics & nozzle jets via `killsheet.hydraulics`.
 Export utilities via `killsheet.export`.
 """
 
-from killsheet import buckling
-from killsheet import casing_design
-from killsheet import cementing
-from killsheet import export
-from killsheet import formulas
-from killsheet import gas_migration
-from killsheet import hydraulics
-from killsheet import influx
-from killsheet import kick_tolerance
-from killsheet import si
-from killsheet import simulator
-from killsheet import subsea
-from killsheet import tripping
+from killsheet import (
+    buckling,
+    casing_design,
+    cementing,
+    export,
+    formulas,
+    gas_migration,
+    hydraulics,
+    influx,
+    kick_tolerance,
+    si,
+    simulator,
+    subsea,
+    tripping,
+)
 from killsheet.kill_sheet import DRILLERS, WAIT_AND_WEIGHT, kill_sheet
 
 __version__ = "1.6.0"

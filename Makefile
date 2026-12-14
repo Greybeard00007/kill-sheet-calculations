@@ -1,8 +1,8 @@
 .RECIPEPREFIX = >
-.PHONY: setup test spot-check stress-test build-suite build-site lint fmt security clean docs
+.PHONY: setup test spot-check stress-test check-workbook build-suite build-site lint fmt security clean docs
 
 setup:
-> pip install -e ".[all,dev,suite,verify,docs]"
+> uv sync --extra dev --extra suite --extra verify --extra docs || pip install -e ".[all,dev,suite,verify,docs]"
 > pre-commit install || true
 
 test:
@@ -14,6 +14,9 @@ spot-check:
 stress-test:
 > python stress_test.py
 
+check-workbook:
+> python check_workbook.py
+
 build-suite:
 > python build.py
 
@@ -21,10 +24,11 @@ build-site:
 > python web/build_site.py
 
 lint:
-> ruff check src tests
+> ruff check .
+> mypy src
 
 fmt:
-> ruff check --fix src tests
+> ruff check --fix .
 
 security:
 > gitleaks detect --source . --redact -v

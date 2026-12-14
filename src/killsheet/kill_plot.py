@@ -57,8 +57,7 @@ whole foot, each pressure rounded once at the end. KMW still rounds UP
 from functools import lru_cache
 from typing import NamedTuple
 
-from killsheet import drillers
-from killsheet import wait_and_weight
+from killsheet import drillers, wait_and_weight
 from killsheet.depths import tvd_at_md
 from killsheet.formulas import kill_mud_overbalance
 from killsheet.kill_steps import GAUGE_TOLERANCE_PSI

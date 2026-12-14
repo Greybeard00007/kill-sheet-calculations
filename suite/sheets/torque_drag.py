@@ -16,7 +16,7 @@ DP-dominated strings; calibrate friction factors to measured hookloads.
 from openpyxl.chart import Reference, ScatterChart, Series
 
 from .. import style as S
-from ..builder import UNLOCKED, SheetBuilder
+from ..builder import SheetBuilder
 from .directional_survey import DATA_FIRST as SV_FIRST
 from .directional_survey import DATA_LAST as SV_LAST
 

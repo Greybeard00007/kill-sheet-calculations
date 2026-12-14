@@ -126,7 +126,7 @@
   <h1>Kill Sheet Calculator</h1>
   <p class="muted">Free kill sheet calculator for oilfield hands. Oilfield units, IADC rounding rules.
     The calculations run in your browser using the same tested Python code as the
-    <a href="https://github.com/kirk-keel/kill-sheet-calculations">project on GitHub</a>.</p>
+    <a href="https://github.com/Greybeard00007/kill-sheet-calculations">project on GitHub</a>.</p>
   <div id="status">Loading the calculator (a few seconds the first time)...</div>
   <div id="app" hidden>
     <div class="bar">
@@ -188,6 +188,8 @@
           <div><label>Shoe LOT (ppg)</label><input id="kt-lot" type="number" step="0.1" value="14.5"></div>
           <div><label>Anticipated SIDPP (psi)</label><input id="kt-sidpp" type="number" value="350"></div>
           <div><label>Annular Capacity at Shoe (bbl/ft)</label><input id="kt-cap" type="number" step="0.0001" value="0.0459"></div>
+          <div><label>BHA Annular Capacity (bbl/ft, optional)</label><input id="kt-bha-cap" type="number" step="0.0001" placeholder="same as shoe"></div>
+          <div><label>BHA Length (ft, optional)</label><input id="kt-bha-len" type="number" placeholder="whole open hole"></div>
         </div>
         <button id="btn-calc-kt" type="button">Calculate Kick Tolerance (Boyle's Law)</button>
         <div id="res-kt" class="tool-result" hidden></div>
@@ -231,7 +233,7 @@
               <option value="Q-125">Q-125 (125k psi)</option>
             </select>
           </div>
-          <div><label>Nominal Collapse (psi)</label><input id="cs-col" type="number" value="3090"></div>
+          <div><label>Nominal Collapse (psi, blank = API 5C3)</label><input id="cs-col" type="number" value="3090"></div>
           <div><label>Axial Tension Load (lbf)</label><input id="cs-ten" type="number" value="220000"></div>
           <div><label>Anticipated SICP (psi)</label><input id="cs-sicp" type="number" value="1800"></div>
           <div><label>External Collapse Load (psi)</label><input id="cs-ext" type="number" value="2100"></div>
@@ -258,7 +260,7 @@
       <section id="inputs" aria-label="Well data"></section>
       <section id="results" aria-label="Kill sheet"></section>
     </div>
-    <p class="print-only note" id="footer">Kill Sheet Calculator - kirk-keel.github.io/kill-sheet-calculations.
+    <p class="print-only note" id="footer">Kill Sheet Calculator - greybeard00007.github.io/kill-sheet-calculations.
       Forecasts and schedules are a plan: check every number before the kill and record the actual readings.</p>
   </div>
 </main>
@@ -1057,6 +1059,9 @@
         sidpp_psi: parseFloat(document.getElementById("kt-sidpp").value),
         annular_capacity_bbl_per_ft: parseFloat(document.getElementById("kt-cap").value),
       };
+      const bhaCap = document.getElementById("kt-bha-cap").value, bhaLen = document.getElementById("kt-bha-len").value;
+      if (bhaCap !== "") data.bha_annular_capacity_bbl_per_ft = parseFloat(bhaCap);
+      if (bhaLen !== "") data.bha_length_ft = parseFloat(bhaLen);
       const res = JSON.parse(await python("quick_calc", "kick_tolerance", JSON.stringify(data)));
       const box = document.getElementById("res-kt");
       box.hidden = false;
@@ -1065,7 +1070,9 @@
       box.textContent = `Kick Intensity: ${r.kick_intensity_ppg} ppg (Pore Press: ${int(r.formation_pressure_psi)} psi)\n` +
                         `Shoe MAASP: ${int(r.shoe_maasp_psi)} psi (Frac Press: ${int(r.shoe_fracture_pressure_psi)} psi)\n` +
                         `Max Gas Influx Height at Shoe: ${int(r.max_gas_height_at_shoe_ft)} ft\n` +
-                        `Kick Tolerance (Bottomhole Volume): ${dec(r.kick_tolerance_bottomhole_bbl, 1)} bbl`;
+                        `Shoe case (gas at the shoe): ${dec(r.kick_tolerance_shoe_case_bbl, 1)} bbl\n` +
+                        `Bottom case (influx around the BHA): ${dec(r.kick_tolerance_bottom_case_bbl, 1)} bbl\n` +
+                        `Kick Tolerance (Bottomhole Volume): ${dec(r.kick_tolerance_bottomhole_bbl, 1)} bbl - ${r.governing_case} case governs`;
     });
 
     document.getElementById("btn-calc-influx").addEventListener("click", async () => {
@@ -1102,7 +1109,11 @@
       box.hidden = false;
       if (res.error) { box.textContent = "Error: " + res.error; return; }
       const r = res.result;
-      box.textContent = `Percolation Velocity: ${r.migration_velocity_ft_per_hr} ft/hr\n` +
+      if (r.time_to_casing_shoe_hr === null) {
+        box.textContent = `Vertical rise rate: 0 ft/hr\n${r.note}`;
+        return;
+      }
+      box.textContent = `Vertical rise rate: ${r.migration_velocity_ft_per_hr} ft/hr\n` +
                         `Pressure Rise Rate: ${int(r.pressure_rise_rate_psi_per_hr)} psi/hr\n` +
                         `Time to Casing Shoe: ${r.time_to_casing_shoe_hr} hrs (${r.time_to_casing_shoe_min} min)\n` +
                         `Time to Surface BOP: ${r.time_to_surface_bop_hr} hrs (${r.time_to_surface_bop_min} min)\n` +
@@ -1114,7 +1125,7 @@
         od_in: parseFloat(document.getElementById("cs-od").value),
         id_in: parseFloat(document.getElementById("cs-id").value),
         casing_grade: document.getElementById("cs-grade").value,
-        nominal_collapse_psi: parseFloat(document.getElementById("cs-col").value),
+        nominal_collapse_psi: document.getElementById("cs-col").value === "" ? null : parseFloat(document.getElementById("cs-col").value),
         hanging_weight_lbf: parseFloat(document.getElementById("cs-ten").value),
         anticipated_surface_sicp_psi: parseFloat(document.getElementById("cs-sicp").value),
         external_fluid_collapse_psi: parseFloat(document.getElementById("cs-ext").value),
@@ -1126,7 +1137,9 @@
       const r = res.result;
       box.textContent = `API Burst Rating (0.875): ${int(r.api_burst_rating_psi)} psi | SF: ${r.burst_safety_factor} (${r.burst_integrity_ok ? 'PASS' : 'FAIL'})\n` +
                         `Nominal Collapse: ${int(r.nominal_collapse_psi)} psi\n` +
-                        `Tension-Derated Collapse: ${int(r.tension_derated_collapse_psi)} psi | SF: ${r.collapse_safety_factor} (${r.collapse_integrity_ok ? 'PASS' : 'FAIL'})`;
+                        `API 5C3 Collapse: ${int(r.api_5c3_collapse_psi)} psi (${r.collapse_regime} regime)\n` +
+                        `Tension-Derated Collapse: ${int(r.tension_derated_collapse_psi)} psi | SF: ${r.collapse_safety_factor} (${r.collapse_integrity_ok ? 'PASS' : 'FAIL'})\n` +
+                        `von Mises at top joint: ${int(r.von_mises_stress_psi)} psi | SF: ${r.von_mises_safety_factor} (${r.von_mises_ok ? 'PASS' : 'FAIL'}, min 1.25)`;
     });
 
     document.getElementById("btn-calc-cement").addEventListener("click", async () => {

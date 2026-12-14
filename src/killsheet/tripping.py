@@ -13,7 +13,6 @@ Core calculations:
   - Pit gain from U-tubing after pumping a slug
   - Dry vs. wet pipe displacement and fill-up volumes
   - Hydrostatic pressure loss and fluid level drop if hole is not filled
-  - Swab pressure margin and trip sheet reconciliation
 """
 
 from killsheet.formulas import PSI_PER_FT_PER_PPG
@@ -57,7 +56,7 @@ def slug_pit_gain(slug_volume_bbl, original_mud_weight_ppg, slug_weight_ppg):
     if original_mud_weight_ppg <= 0:
         raise ValueError(f"Original mud weight must be > 0 ppg (got {original_mud_weight_ppg}).")
     if slug_weight_ppg <= original_mud_weight_ppg:
-        raise ValueError(f"Slug weight must exceed original mud weight.")
+        raise ValueError("Slug weight must exceed original mud weight.")
 
     raw_gain = slug_volume_bbl * (slug_weight_ppg - original_mud_weight_ppg) / original_mud_weight_ppg
     return round_to_tenth(raw_gain)
@@ -94,14 +93,26 @@ def wet_pipe_fill_volume(length_pulled_ft, pipe_closed_disp_bbl_per_ft):
     return round_to_tenth(length_pulled_ft * pipe_closed_disp_bbl_per_ft)
 
 
-def level_drop_unfilled_hole(volume_unfilled_bbl, casing_or_annulus_cap_bbl_per_ft):
-    """Fluid level drop inside casing or hole if not filled (ft), whole feet.
+def level_drop_unfilled_hole(volume_unfilled_bbl, casing_capacity_bbl_per_ft, pipe_displacement_bbl_per_ft):
+    """Fluid level drop (ft) if the hole is not filled, whole feet.
 
-        Drop = Volume / Annulus Capacity
+        Drop = Volume not filled / (Casing capacity - Pipe displacement)
+
+    With pipe still in the hole the level falls in the annulus AND inside an open
+    string, so the space it falls through is the casing capacity less the pipe:
+      - pipe pulled dry (open, level falls inside it too): use the STEEL displacement
+      - pipe pulled wet / plugged (level falls in the annulus only): use the
+        CLOSED-END displacement
+      - pipe out of the hole: pipe displacement 0
     """
-    if volume_unfilled_bbl <= 0 or casing_or_annulus_cap_bbl_per_ft <= 0:
-        raise ValueError("Volume and capacity must be > 0.")
-    return round_to_whole_number(volume_unfilled_bbl / casing_or_annulus_cap_bbl_per_ft)
+    if volume_unfilled_bbl <= 0 or casing_capacity_bbl_per_ft <= 0:
+        raise ValueError("Volume and casing capacity must be > 0.")
+    if pipe_displacement_bbl_per_ft < 0:
+        raise ValueError("Pipe displacement cannot be negative.")
+    space = casing_capacity_bbl_per_ft - pipe_displacement_bbl_per_ft
+    if space <= 0:
+        raise ValueError("Pipe displacement must be less than the casing capacity.")
+    return round_to_whole_number(volume_unfilled_bbl / space)
 
 
 def hydrostatic_loss_from_level_drop(level_drop_ft, mud_weight_ppg):

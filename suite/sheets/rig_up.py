@@ -200,10 +200,10 @@ def build(wb):
                    "rating = MIN(CWP)",
                 note="The minimum ID sets ball/dart/plug sizes and pump-down "
                      "restrictions; the minimum rating sets the line test limit.")
-    ftg = c.out("Total iron footage", f"SUM($I${first}:$I${last})", "ft", fmt="0.0")
+    c.out("Total iron footage", f"SUM($I${first}:$I${last})", "ft", fmt="0.0")
     vol = c.out("Total line volume", f"SUM($J${first}:$J${last})", "bbl", fmt="0.000")
     c.out("Total line volume", f"{vol}*42", "gal", fmt="0.0")
-    minid = c.out("Minimum ID (restriction)", f"MIN($K${first}:$K${last})", "in",
+    c.out("Minimum ID (restriction)", f"MIN($K${first}:$K${last})", "in",
                   fmt="0.00")
     minrat = c.out("Minimum rating in path", f"MIN($L${first}:$L${last})", "psi",
                    fmt="#,##0")

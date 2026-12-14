@@ -17,7 +17,9 @@ from killsheet.kill_sheet import DRILLERS, kill_sheet
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))                       # reference_model.py
 sys.path.insert(0, str(HERE.parent / "examples"))   # the example wells
-from reference_model import DRILLERS as REF_DRILLERS, WAIT_AND_WEIGHT as REF_WW, reference_plot  # noqa: E402
+from reference_model import DRILLERS as REF_DRILLERS  # noqa: E402
+from reference_model import WAIT_AND_WEIGHT as REF_WW  # noqa: E402
+from reference_model import reference_plot  # noqa: E402
 
 CASES = [
     "example_well", "tapered_well", "deviated_well", "deviated_tapered_well",

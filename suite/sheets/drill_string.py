@@ -28,7 +28,7 @@ def build(wb):
     wdc = c.inp("Drill collar weight", 92.0, "lb/ft", note="6-1/2 in x 2-13/16 in collars.")
     mw = c.inp("Mud weight (MW)", 12.5, "ppg")
     bf = c.out("Buoyancy factor (BF)", f"(65.5-{mw})/65.5", None, fmt="0.0000")
-    hkld = c.out("Buoyed string weight", f"({ldp}*{wdp}+{ldc}*{wdc})*{bf}", "lbf", fmt="#,##0")
+    c.out("Buoyed string weight", f"({ldp}*{wdp}+{ldc}*{wdc})*{bf}", "lbf", fmt="#,##0")
 
     sb.section("Tension, Overpull & Slips")
 
@@ -79,22 +79,22 @@ def build(wb):
                      "to find stuck point: L_free = e x A x E / (12 x P).")
     p = c.inp("Applied pull (P)", 50000, "lbf", fmt="#,##0",
               note="Differential pull above the string's own hanging weight.")
-    l = c.inp("Free pipe length (L)", 10000, "ft", fmt="#,##0")
+    length = c.inp("Free pipe length (L)", 10000, "ft", fmt="#,##0")
     od = c.inp("Pipe outside diameter (OD)", 5.0, "in", fmt="0.000")
     idp = c.inp("Pipe inside diameter (ID)", 4.276, "in", fmt="0.000")
     a = c.out("Pipe wall cross-section area (A)", f"PI()/4*({od}^2-{idp}^2)", "in2", fmt="0.000")
-    c.out("Stretch", f"{p}*{l}*12/({a}*29600000)", "in", fmt="0.0")
+    c.out("Stretch", f"{p}*{length}*12/({a}*29600000)", "in", fmt="0.0")
 
     c = sb.calc("Stretch Due to Own Weight (Free-Hanging)",
                 eq="e [in] = 12 x w x L^2 x BF / (2 x A x E)",
                 note="Average tension over the string is half the hanging weight, hence the factor 2. "
                      "w = air weight per foot; buoyancy applied through BF.")
     w = c.inp("Pipe weight in air", 19.5, "lb/ft")
-    l = c.inp("String length (L)", 10000, "ft", fmt="#,##0")
+    length = c.inp("String length (L)", 10000, "ft", fmt="#,##0")
     mw = c.inp("Mud weight (MW)", 12.5, "ppg")
     a = c.inp("Pipe wall cross-section area (A)", 5.275, "in2", fmt="0.000")
     c.out("Stretch due to own weight",
-          f"12*{w}*{l}^2*(65.5-{mw})/65.5/(2*{a}*29600000)", "in", fmt="0.0")
+          f"12*{w}*{length}^2*(65.5-{mw})/65.5/(2*{a}*29600000)", "in", fmt="0.0")
 
     sb.section("Vibration & Ton-Miles")
 

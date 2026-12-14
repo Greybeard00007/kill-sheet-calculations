@@ -1,5 +1,5 @@
 """Cover sheet: title, legend, and hyperlinked table of contents."""
-from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.styles import Alignment, Font, PatternFill
 
 from .. import style as S
 from ..builder import SheetBuilder

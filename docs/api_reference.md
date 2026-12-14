@@ -109,21 +109,25 @@ Fill-up volume required when pulling dry pipe (metal displacement only).
 ### `wet_pipe_fill_volume(length_pulled_ft, pipe_closed_disp_bbl_per_ft) -> float`
 Fill-up volume required when pulling wet pipe (closed-end displacement).
 
-### `level_drop_unfilled_hole(volume_unfilled_bbl, casing_or_annulus_cap_bbl_per_ft) -> int`
-Fluid level drop (ft) if hole is pulled without filling.
+### `level_drop_unfilled_hole(volume_unfilled_bbl, casing_capacity_bbl_per_ft, pipe_displacement_bbl_per_ft) -> int`
+Fluid level drop (ft) if the hole is not filled: volume / (casing capacity - pipe displacement).
+Use steel displacement for dry (open) pipe, closed-end displacement for wet or plugged pipe, 0 with the pipe out.
 
 ---
 
 ## 6. `killsheet.si`
 
-Dual-unit SI metric API wrapper.
+SI metric functions. The single formulas work natively in SI, P (kPa) = 0.00981 x kg/m3 x m,
+with metric rounding: KMW up to the next 10 kg/m3, MAMW down to 10 kg/m3, MAASP down to
+whole kPa, ICP and FCP to the nearest kPa.
 
-- `kill_mud_weight_si(sidpp_kpa, tvd_m, original_mud_weight_kg_m3) -> float`
-- `icp_si(sidpp_kpa, scr_pressure_kpa) -> float`
-- `fcp_si(scr_pressure_kpa, kill_mud_weight_kg_m3, original_mud_weight_kg_m3) -> float`
-- `mamw_si(lot_pressure_kpa, shoe_tvd_m, test_mud_weight_kg_m3) -> float`
+- `kill_mud_weight_si(sidpp_kpa, tvd_m, original_mud_weight_kg_m3) -> int`
+- `icp_si(sidpp_kpa, scr_pressure_kpa) -> int`
+- `fcp_si(scr_pressure_kpa, kill_mud_weight_kg_m3, original_mud_weight_kg_m3) -> int`
+- `mamw_si(lot_pressure_kpa, shoe_tvd_m, test_mud_weight_kg_m3) -> int`
 - `maasp_si(max_allowable_mud_weight_kg_m3, current_mud_weight_kg_m3, shoe_tvd_m) -> int`
-- `kill_sheet_si(...) -> dict`
+- `kill_sheet_si(...) -> dict`: the full oilfield sheet on converted inputs, answers
+  converted back (oilfield rounding, so its KMW can differ from `kill_mud_weight_si` by a few kg/m3).
 
 ---
 
@@ -221,11 +225,15 @@ Equivalent Circulating Density ($\text{ECD} = \text{MW} + \frac{\Delta P_{\text{
 
 ## 11. `killsheet.simulator`
 
-Step-by-step well kill execution simulator.
+Rig-floor kill simulator that runs on the kill sheet (no targets of its own).
 
-### `WellKillSimulator(...)`
-Simulates Wait & Weight or Driller's Method circulating out kicks.
-- `step(delta_strokes: int, choke_psi: Optional[float] = None) -> dict`: Advance pumped strokes, evaluate mud fronts, BHP balance, and casing seat integrity.
+### `WellKillSimulator(well, method=None)`
+`well` is the input dict of `kill_sheet()` (an example file's `WELL`, Driller's or Wait and
+Weight, with `pit_gain_bbl`). Target drill pipe and expected casing pressure come from the
+sheet's kill plot for its method. BHP = Pf + SF + (choke - expected casing). Shoe pressure =
+choke + the mud column above the shoe, kill mud front tracked through the annulus by strokes.
+- `step(delta_strokes: int, choke_psi: Optional[float] = None) -> dict`: Pump; `choke_psi` is the
+  casing pressure the crew holds (default: the forecast).
 - `render_dashboard(latest_step: dict) -> str`: Renders an ASCII rig floor console display.
 
 ---
@@ -235,13 +243,22 @@ Simulates Wait & Weight or Driller's Method circulating out kicks.
 Gas percolation rise velocity, bubble slip dynamics, and surface pressure accumulation.
 
 ### `gas_migration_velocity_ft_per_hr(mud_weight_ppg, gas_density_ppg=1.5, surface_tension_dynes_per_cm=30.0, inclination_deg=0.0) -> float`
-Calculates hydrodynamic bubble rise velocity via Harmathy formulation with Zukoski inclination enhancement.
+Vertical (TVD) rise rate of a single gas bubble, ft/hr: Harmathy's terminal velocity
+$1.53\,[g\,g_c(\rho_L-\rho_g)\sigma/\rho_L^2]^{1/4}$ (12 ppg mud: 2,090 ft/hr), times the
+Hasan & Kabir along-hole factor $\sqrt{\cos\theta}\,(1+\sin\theta)^{1.2}$ and $\cos\theta$ for the
+vertical component (45°: ×1.13, 60°: ×0.75, 90°: 0).
+
+### `harmathy_rise_velocity_ft_per_hr(mud_weight_ppg, gas_density_ppg=1.5, surface_tension_dynes_per_cm=30.0) -> float`
+Harmathy velocity in a vertical hole, not rounded.
+
+### `inclination_factor_along_hole(inclination_deg)` / `inclination_factor_vertical(inclination_deg)`
+The Hasan & Kabir factors above.
 
 ### `pressure_buildup_rate_psi_per_hr(mud_weight_ppg, migration_velocity_ft_per_hr=1000.0) -> int`
 Shut-in casing pressure rise rate ($\frac{dP}{dt} = 0.052 \times \text{MW} \times v_{\text{rise}}$).
 
 ### `evaluate_gas_migration(...) -> dict`
-Evaluates percolation velocity, pressure buildup rate, time to casing shoe, and time to surface BOP stack.
+Evaluates percolation velocity, pressure buildup rate, time to casing shoe, and time to surface BOP stack. In a horizontal hole the times are `None`, with a `note`.
 
 ---
 
@@ -276,8 +293,8 @@ Height of balanced cement plug with workstring in place ($h = \frac{V}{C_{\text{
 ### `balanced_spacer_behind_bbl(spacer_ahead_bbl, pipe_capacity_bbl_per_ft, annular_capacity_bbl_per_ft) -> float`
 Sizes spacer volume behind cement to achieve identical hydrostatic column height and prevent U-tubing.
 
-### `displacement_volume_to_plug_top_bbl(workstring_bottom_md_ft, balanced_plug_height_ft, pipe_capacity_bbl_per_ft) -> float`
-Displacement volume to place cement top at balanced height inside pipe.
+### `displacement_volume_to_plug_top_bbl(workstring_bottom_md_ft, balanced_plug_height_ft, pipe_capacity_bbl_per_ft, spacer_behind_bbl=0.0) -> float`
+Mud to pump behind the spacer to balance the plug: $(D - h)\,C_{\text{pipe}} - V_{\text{spacer behind}}$.
 
 ### `balanced_cement_plug_summary(...) -> dict`
 Comprehensive plug placement schedule including slurry barrels, dry cement sacks, mix water, and displacement.

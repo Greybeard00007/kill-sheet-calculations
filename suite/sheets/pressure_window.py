@@ -84,7 +84,7 @@ def build(wb):
     ppgrad = c.out("Pore pressure gradient", f"{obg}-({obg}-{pn})*{ratio}^{ex}",
                    "psi/ft", fmt="0.000")
     c.out("Pore pressure at depth", f"{ppgrad}*{tvd}", "psi", fmt="#,##0")
-    ppemw = c.out("Pore pressure EMW", f"{ppgrad}/0.052", "ppg", fmt="0.00")
+    c.out("Pore pressure EMW", f"{ppgrad}/0.052", "ppg", fmt="0.00")
 
     sb.section("Fracture Gradient")
 

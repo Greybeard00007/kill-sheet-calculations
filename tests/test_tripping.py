@@ -47,10 +47,10 @@ def test_dry_and_wet_pipe_fill_volumes():
 
 
 def test_level_drop_and_hydrostatic_loss():
-    # 5 stands pulled dry without filling: 3.5 bbl missing
-    # Casing annulus capacity = 0.0500 bbl/ft
-    # Level drop: 3.5 / 0.0500 = 70 ft
-    drop = level_drop_unfilled_hole(3.5, 0.0500)
+    # 5 stands pulled dry without filling: 3.5 bbl missing.
+    # Casing capacity 0.0575 bbl/ft, steel displacement 0.0075 bbl/ft:
+    # the level falls through 0.0575 - 0.0075 = 0.0500 bbl/ft -> 3.5 / 0.0500 = 70 ft
+    drop = level_drop_unfilled_hole(3.5, 0.0575, 0.0075)
     assert drop == 70
 
     # Hydrostatic loss: 0.052 x 10.0 ppg x 70 ft = 36.4 -> 36 psi
@@ -82,3 +82,15 @@ def test_tripping_input_validation():
 
     with pytest.raises(ValueError, match="Length pulled and steel displacement must be > 0"):
         dry_pipe_fill_volume(0, 0.0075)
+
+
+def test_level_drop_depends_on_dry_or_wet():
+    # 9-5/8" 47# casing (0.0732 bbl/ft), 5" DP: steel 0.0075, closed-end 0.0243 bbl/ft
+    # Pulled dry, 3.5 bbl unfilled: 3.5 / (0.0732 - 0.0075) = 53.3 -> 53 ft
+    assert level_drop_unfilled_hole(3.5, 0.0732, 0.0075) == 53
+    # Same volume, level in the annulus only: 3.5 / (0.0732 - 0.0243) = 71.6 -> 72 ft
+    assert level_drop_unfilled_hole(3.5, 0.0732, 0.0243) == 72
+    # Pipe out of the hole: 3.5 / 0.0732 = 47.8 -> 48 ft
+    assert level_drop_unfilled_hole(3.5, 0.0732, 0) == 48
+    with pytest.raises(ValueError):
+        level_drop_unfilled_hole(3.5, 0.0243, 0.0243)

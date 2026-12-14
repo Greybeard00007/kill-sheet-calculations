@@ -16,7 +16,7 @@ dependencies = []
 killsheet = "killsheet.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "openpyxl>=3.1", "ruff>=0.1", "mypy>=1.0"]
+dev = ["pytest>=8", "openpyxl>=3.1", "ruff>=0.6", "mypy>=1.10", "nbmake>=1.5"]
 suite = ["openpyxl>=3.1"]
 verify = ["formulas>=1.2.0", "schedula"]
 docs = ["mkdocs-material>=9.0", "pymdown-extensions"]

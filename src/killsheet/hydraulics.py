@@ -26,22 +26,31 @@ Physical Model:
   7. Annular Pressure Drop (Bingham Plastic):
        V_ann = (24.5 x Q_gpm) / (D_hole^2 - D_pipe^2)  [ft/min]
        dP_ann = [ (PV x V_ann) / (60000 x (D_hole - D_pipe)^2) + YP / (200 x (D_hole - D_pipe)) ] x Length_ft
+     Valid in LAMINAR flow only. annular_flow_regime() checks it (Bourgoyne et al.,
+     Applied Drilling Engineering, Bingham plastic annulus):
+       v = V_ann / 60 [ft/s],  mu_a = PV + 5 x YP x (Dh - Dp) / v
+       N_Re = 757 x MW x v x 0.816 x (Dh - Dp) / mu_a,  turbulent above 2,100
+     annular_pressure_loss_psi() warns (RuntimeWarning) when the flow is turbulent,
+     because the laminar equation then UNDER-states the loss.
   8. Equivalent Circulating Density (ECD):
        ECD = MW_ppg + dP_ann / (0.052 x TVD_ft)  [ppg]
+     dP_ann is the annular loss from the point of interest to surface; TVD is that
+     point's TVD.
 """
 
 import math
+import warnings
 from typing import Any, Dict, List
 
 from killsheet.formulas import PSI_PER_FT_PER_PPG
 from killsheet.rounding import (
     round_to_hundredth,
     round_to_tenth,
-    round_to_thousandth,
     round_to_whole_number,
 )
 
 DISCHARGE_COEFFICIENT_CD = 0.95
+CRITICAL_REYNOLDS_NUMBER = 2100
 
 
 def total_flow_area_sq_in(nozzle_sizes_in_32nds: List[int]) -> float:
@@ -134,6 +143,42 @@ def jet_impact_force_lbf(
     return round_to_whole_number(jif)
 
 
+def annular_flow_regime(
+    mud_weight_ppg: float,
+    plastic_viscosity_cp: float,
+    yield_point_lbf_100sqft: float,
+    flow_rate_gpm: float,
+    hole_diameter_in: float,
+    pipe_od_in: float,
+) -> Dict[str, Any]:
+    """Bingham plastic annular flow regime check (Bourgoyne et al.).
+
+        V = 24.5 x Q / (Dh^2 - Dp^2) [ft/min],  v = V / 60 [ft/s]
+        mu_a = PV + 5 x YP x (Dh - Dp) / v           [cP]
+        N_Re = 757 x MW x v x 0.816 x (Dh - Dp) / mu_a
+        laminar if N_Re <= 2,100
+
+    Returns {"annular_velocity_ft_per_min", "apparent_viscosity_cp", "reynolds_number", "regime"}.
+    """
+    if hole_diameter_in <= pipe_od_in:
+        raise ValueError("Hole diameter must be greater than pipe OD.")
+    if flow_rate_gpm <= 0 or mud_weight_ppg <= 0:
+        raise ValueError("Flow rate and mud weight must be positive.")
+    gap = hole_diameter_in - pipe_od_in
+    v_ft_min = 24.5 * flow_rate_gpm / (hole_diameter_in ** 2 - pipe_od_in ** 2)
+    v_ft_s = v_ft_min / 60.0
+    mu_a = plastic_viscosity_cp + 5.0 * yield_point_lbf_100sqft * gap / v_ft_s
+    if mu_a <= 0:
+        raise ValueError("Plastic viscosity and yield point give no viscosity.")
+    n_re = 757.0 * mud_weight_ppg * v_ft_s * 0.816 * gap / mu_a
+    return {
+        "annular_velocity_ft_per_min": round_to_tenth(v_ft_min),
+        "apparent_viscosity_cp": round_to_tenth(mu_a),
+        "reynolds_number": round_to_whole_number(n_re),
+        "regime": "laminar" if n_re <= CRITICAL_REYNOLDS_NUMBER else "turbulent",
+    }
+
+
 def annular_pressure_loss_psi(
     mud_weight_ppg: float,
     plastic_viscosity_cp: float,
@@ -153,6 +198,14 @@ def annular_pressure_loss_psi(
     if interval_length_ft <= 0 or flow_rate_gpm <= 0:
         raise ValueError("Interval length and flow rate must be positive.")
 
+    regime = annular_flow_regime(mud_weight_ppg, plastic_viscosity_cp, yield_point_lbf_100sqft,
+                                 flow_rate_gpm, hole_diameter_in, pipe_od_in)
+    if regime["regime"] == "turbulent":
+        warnings.warn(
+            f"Annular flow is turbulent (N_Re {regime['reynolds_number']:,} > {CRITICAL_REYNOLDS_NUMBER:,}); "
+            "the laminar Bingham equation under-states the pressure loss.",
+            RuntimeWarning, stacklevel=2,
+        )
     dh_minus_dp = hole_diameter_in - pipe_od_in
     dh2_minus_dp2 = (hole_diameter_in ** 2) - (pipe_od_in ** 2)
 

@@ -22,7 +22,7 @@ TRIP_DATA = dict(
     dp_capacity_bbl_per_ft=0.0178,
     dp_steel_disp_bbl_per_ft=0.0075,
     dp_closed_disp_bbl_per_ft=0.0243,
-    casing_annulus_cap_bbl_per_ft=0.0489,
+    casing_capacity_bbl_per_ft=0.0732,       # 9-5/8" 47# casing, ID 8.681"
     original_mud_weight_ppg=10.4,
     slug_weight_ppg=12.4,
     pump_output_bbl_per_stk=0.117,
@@ -43,7 +43,8 @@ def print_tripping_operations():
     length_pulled = TRIP_DATA["stands_pulled"] * TRIP_DATA["stand_length_ft"]
     dry_fill = dry_pipe_fill_volume(length_pulled, TRIP_DATA["dp_steel_disp_bbl_per_ft"])
     wet_fill = wet_pipe_fill_volume(length_pulled, TRIP_DATA["dp_closed_disp_bbl_per_ft"])
-    drop_unfilled = level_drop_unfilled_hole(dry_fill, TRIP_DATA["casing_annulus_cap_bbl_per_ft"])
+    drop_unfilled = level_drop_unfilled_hole(dry_fill, TRIP_DATA["casing_capacity_bbl_per_ft"],
+                                             TRIP_DATA["dp_steel_disp_bbl_per_ft"])
     hyd_loss = hydrostatic_loss_from_level_drop(drop_unfilled, TRIP_DATA["original_mud_weight_ppg"])
 
     print("TRIPPING & SLUG CALCULATIONS - Rig-Floor Worksheet")

@@ -80,7 +80,7 @@ def build(wb):
                      "rates. Good for a first-pass operating point only.")
     whp = c.inp("Wellhead flowing pressure (WHP)", 250, "psi", fmt="#,##0")
     tvd = c.link("Perforation TVD (L)", "WD_PerfTVD", "ft", fmt="#,##0")
-    tbgid = c.link("Tubing ID", "WD_TbgID", "in", fmt="0.000",
+    c.link("Tubing ID", "WD_TbgID", "in", fmt="0.000",
                    note="Linked from Well Data for reference - C_f below should reflect "
                         "this ID (smaller ID -> larger C_f).")
     grad = c.inp("Average flowing fluid gradient", 0.33, "psi/ft", fmt="0.000",

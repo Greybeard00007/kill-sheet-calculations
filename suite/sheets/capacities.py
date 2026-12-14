@@ -48,7 +48,7 @@ def build(wb):
     dl = c.inp("Liner diameter (D)", 6.0, "in", fmt="0.000")
     st = c.inp("Stroke length (L)", 12.0, "in", fmt="0.0")
     ef = c.inp("Volumetric efficiency", 0.95, None, fmt="0.00")
-    tpo = c.out("Pump output", f"0.000243*{dl}^2*{st}*{ef}", "bbl/stk", fmt="0.00000")
+    c.out("Pump output", f"0.000243*{dl}^2*{st}*{ef}", "bbl/stk", fmt="0.00000")
 
     c = sb.calc("Duplex Pump Output",
                 eq="Q [bbl/stk] = 0.000162 x L_stroke x (2 x D_liner^2 - d_rod^2) x eff",
@@ -76,7 +76,7 @@ def build(wb):
     po = c.inp("Pump output", 0.0997, "bbl/stk", fmt="0.00000")
     spm = c.inp("Pump speed", 60, "spm", fmt="#,##0")
     v1 = c.out("String volume", f"{cap}*{ls}", "bbl", fmt="#,##0.0")
-    s1 = c.out("Surface-to-bit strokes", f"ROUNDUP(ROUND({v1}/{po},6),0)", "stk", fmt="#,##0")
+    s1 = c.out("Surface-to-bit strokes", f"ROUND(ROUND({v1}/{po},6),0)", "stk", fmt="#,##0")
     t1 = c.out("Surface-to-bit time", f"{s1}/{spm}", "min", fmt="0.0")
 
     c = sb.calc("Bottoms-Up Strokes & Lag Time",
@@ -87,7 +87,7 @@ def build(wb):
     po = c.inp("Pump output", 0.0997, "bbl/stk", fmt="0.00000")
     spm = c.inp("Pump speed", 60, "spm", fmt="#,##0")
     v2 = c.out("Annular volume", f"{cap}*{la}", "bbl", fmt="#,##0.0")
-    s2 = c.out("Bottoms-up strokes", f"ROUNDUP(ROUND({v2}/{po},6),0)", "stk", fmt="#,##0")
+    s2 = c.out("Bottoms-up strokes", f"ROUND(ROUND({v2}/{po},6),0)", "stk", fmt="#,##0")
     t2 = c.out("Bottoms-up (lag) time", f"{s2}/{spm}", "min", fmt="0.0")
 
     c = sb.calc("Total Circulation (Surface-to-Surface)",

@@ -53,7 +53,7 @@ def build(wb):
     vtot = c.out("Total slurry volume",
                  f"(({dh}^2-{od}^2)*{lann}*(1+{xs})+{dh}^2*{lrat}*(1+{xs})+{idc}^2*{ltrk})/1029.4*5.615",
                  "ft3", fmt="#,##0")
-    sk = c.out("Sacks required", f"ROUNDUP(ROUND({vtot}/{yld},6),0)", None, fmt="#,##0", note="Sacks (94 lb).")
+    c.out("Sacks required", f"ROUNDUP(ROUND({vtot}/{yld},6),0)", None, fmt="#,##0", note="Sacks (94 lb).")
     c.txt("", "Order extra sacks for surface losses and density adjustments (typically +10%).")
 
     c = sb.calc("Total Mix Water",

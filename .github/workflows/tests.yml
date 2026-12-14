@@ -18,16 +18,26 @@ jobs:
       - name: Get the code
         uses: actions/checkout@v7
 
-      - name: Install Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+      - name: Install uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install the calculator, suite dependencies and pytest
-        run: pip install -e ".[dev,suite]"
+      - name: Install the locked dependencies (uv.lock) and the calculator
+        run: |
+          uv sync --frozen --extra dev --extra suite --extra verify
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
-      - name: Run the tests
+      - name: Lint and type-check
+        run: |
+          ruff check .
+          mypy src
+
+      - name: Run the tests (including the workbook spot checks, recalculated with formulas)
         run: pytest -v
+
+      - name: Run the notebooks
+        run: pytest --nbmake notebooks
 
       - name: Run the example kill sheets
         run: |
@@ -43,8 +53,17 @@ jobs:
           python examples/example_casing_design.py
           python examples/example_cement_plug.py
 
+      - name: Check the committed workbook matches build.py
+        run: python check_workbook.py
+
       - name: Build the engineering suite workbook
         run: python build.py
+
+      - name: Verify the workbook (no Excel errors, hand-checked values, 10 stress wells)
+        run: |
+          python verify.py
+          python spot_check.py
+          python stress_test.py
 
       - name: Build the web application distribution
         run: python web/build_site.py

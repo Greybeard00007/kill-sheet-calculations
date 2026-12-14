@@ -53,7 +53,7 @@ def build(wb):
                      "barrels but adds significant friction at kill rate.")
     cl_cap = c.out("Choke line capacity", f"{cl_id}^2/1029.4", "bbl/ft", fmt="0.00000")
     cl_vol = c.out("Choke line volume", f"{cl_cap}*{cl_len}", "bbl", fmt="0.00")
-    c.out("Strokes to displace choke line", f"ROUNDUP(ROUND({cl_vol}/{spr},6),0)", None, fmt="#,##0")
+    c.out("Strokes to displace choke line", f"ROUND(ROUND({cl_vol}/{spr},6),0)", None, fmt="#,##0")
 
     # ----------------------------------------------- CLF-corrected pressures
     sb.section("CLF-Corrected Pressures")
@@ -69,11 +69,11 @@ def build(wb):
                 note="With a subsea stack the choke line friction acts on the ANNULUS "
                      "side: while circulating up the choke line the shoe feels surface "
                      "choke pressure + CLF, so the allowable surface reading drops by "
-                     "CLF. Rounding rule: maximized values round UP to whole psi.")
+                     "CLF. Rounding rule: a maximum allowable pressure rounds DOWN to whole psi (1000.9 -> 1000), so the limit is never overstated.")
     maasp_s = c.out("Static MAASP (well shut in)",
-                    f"ROUNDUP(ROUND(({lot}-{omw})*0.052*{shoe_tvd},6),0)", "psi", fmt="#,##0")
+                    f"ROUNDDOWN(ROUND((ROUNDDOWN(ROUND({lot},6),1)-{omw})*0.052*{shoe_tvd},6),0)", "psi", fmt="#,##0")
     c.out("Dynamic MAASP (circulating up choke line)",
-          f"ROUNDUP(ROUND({maasp_s}-{clf},6),0)", "psi", fmt="#,##0")
+          f"ROUNDDOWN(ROUND({maasp_s}-{clf},6),0)", "psi", fmt="#,##0")
 
     c = sb.calc("Bringing the Pump to Kill Speed",
                 eq="ICP = SCR + SIDPP (DP side unchanged);   "
@@ -94,11 +94,11 @@ def build(wb):
 
     c = sb.calc("Kill Mud Weight (KMW)",
                 eq="KMW = OMW + SIDPP / (0.052 x TVD)",
-                note="TVD, never MD. Rounding rule: kill density always rounds UP to "
-                     "the nearest 0.1 ppg.")
+                note="TVD, never MD. Rounding rule: kill mud weight rounds UP to the "
+                     "NEXT 0.1 ppg - an exact 0.1 still steps up (11.40 -> 11.5).")
     kmw_x = c.out("Kill mud weight (exact)", f"{omw}+{sidpp}/(0.052*{tvd})",
                   "ppg", fmt="0.000")
-    c.out("Kill mud weight (rounded up)", f"ROUNDUP(ROUND({kmw_x}*10,6),0)/10", "ppg", fmt="0.0")
+    c.out("Kill mud weight (rounded up)", f"(ROUNDDOWN(ROUND({kmw_x}*10,6),0)+1)/10", "ppg", fmt="0.0")
 
     c.txt("Gas in the choke line",
           "Gas circulated up the narrow choke line expands very rapidly near "

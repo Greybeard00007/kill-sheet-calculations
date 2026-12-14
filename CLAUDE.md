@@ -37,6 +37,21 @@ baseline must keep working and keep its tests.
 - **Oilfield units only:** ppg, psi, ft, bbl, bbl/ft, spm, bbl/stk.
 - Pressure gradient constant: `0.052` psi/ft per ppg.
 
+## How this was built
+
+- Kirk (a well control specialist, not a programmer) specified every calculation rule
+  and rounding rule in this file and confirmed the hand-worked answers. The code was
+  written with AI assistance (Claude Code), one phase at a time: hand-worked tests first,
+  Kirk's approval, then the code (see "Working rule: phases").
+- That process covers the kill sheet core, v0.1 to v1.4 (October 6-11, 2026).
+- The Excel suite (October 20) and the v1.5 / v1.6 modules (October 22) came in two
+  large AI-assisted commits without that step-by-step checking. The December 2026 audit
+  fixed them (M1-M4 and the rest) with hand-worked tests, which Kirk reviewed on
+  2026-12-14; the README status table says what is checked.
+- Related repos with overlapping code: `wellcontrol` and `5kr-kill-sheet`. Which engine
+  is canonical is Kirk's call and not decided yet - don't merge or copy between them
+  without asking.
+
 ## Calculation conventions (follow exactly)
 
 | Item | Rule |
@@ -361,7 +376,7 @@ Subsea stack (adds choke line friction, riser margin, choke line volume/strokes)
 ## NEXT: web page (hand-off from the v1.0.0 session)
 
 Decided by the user:
-- GitHub Pages at https://kirk-keel.github.io/kill-sheet-calculations/, published by a
+- GitHub Pages at https://greybeard00007.github.io/kill-sheet-calculations/, published by a
   GitHub Actions workflow only after the tests pass.
 - Pyodide runs the real `killsheet` package in the browser (no JavaScript rewrite of the
   formulas). The user accepts the few-second first load.
@@ -540,7 +555,7 @@ slowest sheet (horizontal W&W, ~22,000 forecast strokes incl. the Driller's comp
 
 ## Git / GitHub
 
-- Repo: https://github.com/kirk-keel/kill-sheet-calculations (public, GitHub account `kirk-keel`)
+- Repo: https://github.com/Greybeard00007/kill-sheet-calculations (public, GitHub account `Greybeard00007`)
 - Default branch: `main`. Commit at the end of each phase once the user approves.
 - License: MIT (`LICENSE`), copyright Kirk Keel.
 - CI: `.github/workflows/tests.yml` runs pytest and every `examples/*_well.py` on Python

@@ -11,6 +11,7 @@ display. Key points are (name, MD ft, TVD ft). Results are plain dicts and
 lists so the web page can read them as JSON.
 """
 
+from killsheet import reverse_circulation as reverse
 from killsheet.bullhead import (
     bullhead_chart,
     equipment_limit,
@@ -20,6 +21,7 @@ from killsheet.bullhead import (
 from killsheet.depths import tvd_at_md
 from killsheet.drillers import drillers_method
 from killsheet.formulas import (
+    PSI_PER_FT_PER_PPG,
     final_circulating_pressure,
     initial_circulating_pressure,
     kill_mud_overbalance,
@@ -27,7 +29,6 @@ from killsheet.formulas import (
     maasp,
     max_allowable_mud_weight,
 )
-from killsheet.formulas import PSI_PER_FT_PER_PPG
 from killsheet.kill_plot import LATERAL_NOTE as LATERAL_GRADIENT_NOTE
 from killsheet.kill_plot import (
     MODEL_LIMITS,
@@ -36,8 +37,6 @@ from killsheet.kill_plot import (
     shoe_margin_warning,
     wait_and_weight_kill_plot,
 )
-from killsheet import reverse_circulation as reverse
-from killsheet.rounding import round_to_tenth, round_to_whole_number
 from killsheet.lubricate_and_bleed import (
     cycles_past_kop,
     end_of_lubricate_and_bleed,
@@ -45,6 +44,7 @@ from killsheet.lubricate_and_bleed import (
     lubricate_and_bleed_to_volume,
     remaining_underbalance,
 )
+from killsheet.rounding import round_to_tenth, round_to_whole_number
 from killsheet.schedule import TEN_STEPS, pressure_schedule
 from killsheet.strokes import (
     bit_to_shoe_strokes,
@@ -225,42 +225,16 @@ def kill_sheet(
 
     string = without_names(drill_string)
     open_hole = without_names(open_hole_annulus)
+    cased_hole = without_names(cased_hole_annulus)
     annulus = without_names(open_hole_annulus + cased_hole_annulus)
     pump = pump_output_bbl_per_stk
-    check_section_lengths(string, open_hole, without_names(cased_hole_annulus), bit_md_ft, shoe_md_ft)
+    check_section_lengths(string, open_hole, cased_hole, bit_md_ft, shoe_md_ft)
 
     kmw = kill_mud_weight(sidpp_psi, bit_tvd_ft, original_mud_weight_ppg)
     icp = initial_circulating_pressure(sidpp_psi, scr_pressure_psi)
     fcp = final_circulating_pressure(scr_pressure_psi, kmw, original_mud_weight_ppg)
     mamw = max_allowable_mud_weight(lot_pressure_psi, shoe_tvd_ft, test_mud_weight_ppg)
     stb = surface_to_bit_strokes(string, pump, surface_line_volume_bbl)
-    sf = safety_margin_psi
-
-    # Drill string, top down: key points and the bottom of each section.
-    rows = [(name, md) for name, md, _tvd in key_points]
-    md_ft = 0
-    for name, _capacity, length in drill_string:
-        md_ft += length
-        rows.append((f"bottom of {name}", md_ft))
-    rows[-1] = ("bit", bit_md_ft)
-    string_depths = [
-        {"name": name, "md_ft": md, "tvd_ft": tvd,
-         "strokes": strokes_to_length(string, md, pump, surface_line_volume_bbl)}
-        for name, md, tvd in sorted(depth_rows(rows, survey), key=lambda row: row[1])
-    ]
-
-    # Annulus, bit up: key points, the shoe and the top of each section.
-    rows = [(name, md) for name, md, _tvd in key_points if md < bit_md_ft]
-    rows.append(("shoe", shoe_md_ft))
-    md_ft = bit_md_ft
-    for name, _capacity, length in open_hole_annulus + cased_hole_annulus:
-        md_ft -= length
-        rows.append((f"top of {name}", md_ft))
-    rows[-1] = ("surface", 0)
-    annulus_depths = [
-        {"name": name, "md_ft": md, "tvd_ft": tvd, "strokes": strokes_to_length(annulus, bit_md_ft - md, pump)}
-        for name, md, tvd in sorted(depth_rows(rows, survey), key=lambda row: -row[1])
-    ]
 
     sheet = {
         "title": title,
@@ -274,17 +248,17 @@ def kill_sheet(
         "surface_to_bit_strokes": stb,
         "bit_to_shoe_strokes": bit_to_shoe_strokes(open_hole, pump),
         "bit_to_surface_strokes": bit_to_surface_strokes(annulus, pump),
-        "string_depths": string_depths,
-        "annulus_depths": annulus_depths,
-        "safety_margin_psi": sf,
+        "string_depths": _string_depths(drill_string, key_points, bit_md_ft, survey, pump, surface_line_volume_bbl),
+        "annulus_depths": _annulus_depths(open_hole_annulus + cased_hole_annulus, key_points, bit_md_ft,
+                                          shoe_md_ft, survey, pump),
+        "safety_margin_psi": safety_margin_psi,
         "icp_check": None,
         "step_method": None,
         "schedule": None,
         "kill_mud_rounding_note": None,
     }
-    btsurf = sheet["bit_to_surface_strokes"]
-    sheet["volumes"] = volume_table(string, open_hole, without_names(cased_hole_annulus), pump,
-                                    surface_line_volume_bbl, stb, sheet["bit_to_shoe_strokes"], btsurf)
+    sheet["volumes"] = volume_table(string, open_hole, cased_hole, pump, surface_line_volume_bbl, stb,
+                                    sheet["bit_to_shoe_strokes"], sheet["bit_to_surface_strokes"])
     sheet["schematic"] = {
         "bit_md_ft": bit_md_ft, "bit_tvd_ft": bit_tvd_ft, "shoe_md_ft": shoe_md_ft, "shoe_tvd_ft": shoe_tvd_ft,
         "key_points": [{"name": name, "md_ft": md, "tvd_ft": tvd} for name, md, tvd in key_points],
@@ -294,83 +268,141 @@ def kill_sheet(
 
     if pit_gain_bbl is not None and pit_gain_bbl <= 0:
         raise ValueError("Pit gain must be greater than 0 bbl.")
-    plot_inputs = dict(
+    well = dict(
         original_mud_weight_ppg=original_mud_weight_ppg, kill_mud_weight_ppg=kmw, bit_tvd_ft=bit_tvd_ft,
         shoe_tvd_ft=shoe_tvd_ft, mamw_ppg=mamw, maasp_psi=sheet["maasp_original_psi"],
         drill_string_sections=string, annulus_sections=annulus, pump_output_bbl_per_stk=pump,
-        surface_line_volume_bbl=surface_line_volume_bbl, safety_margin_psi=sf, pit_gain_bbl=pit_gain_bbl,
-        bit_md_ft=bit_md_ft, shoe_md_ft=shoe_md_ft, key_points=key_points,
+        surface_line_volume_bbl=surface_line_volume_bbl, safety_margin_psi=safety_margin_psi,
+        pit_gain_bbl=pit_gain_bbl, bit_md_ft=bit_md_ft, shoe_md_ft=shoe_md_ft, key_points=key_points,
     )
-    plot = None
-
     if method == DRILLERS:
         overbalance = kill_mud_overbalance(kmw, original_mud_weight_ppg, bit_tvd_ft)
-        steps = drillers_method(sidpp_psi, sicp_psi, icp, fcp, stb, btsurf, sf, overbalance)
-        if pit_gain_bbl is not None:
-            plot = drillers_kill_plot(sidpp_psi=sidpp_psi, sicp_psi=sicp_psi, icp_psi=icp, fcp_psi=fcp,
-                                      **plot_inputs)
+        steps = drillers_method(sidpp_psi, sicp_psi, icp, fcp, stb, sheet["bit_to_surface_strokes"],
+                                safety_margin_psi, overbalance)
+        plot = None if pit_gain_bbl is None else drillers_kill_plot(
+            sidpp_psi=sidpp_psi, sicp_psi=sicp_psi, icp_psi=icp, fcp_psi=fcp, **well)
     else:
-        sidpp_at_start = sidpp_psi if sidpp_at_start_psi is None else sidpp_at_start_psi
-        sicp_at_start = sicp_psi if sicp_at_start_psi is None else sicp_at_start_psi
-        friction = None
-        if observed_icp_psi is not None:
-            check = {"icp_plus_sf_psi": icp + sf, "observed_psi": observed_icp_psi}
-            icp, fcp, status = kill_pressures_at_kill_rate(
-                icp, fcp, observed_icp_psi, sidpp_at_start, kmw, original_mud_weight_ppg, sf
-            )
-            if status == ICP_MATCHES:
-                check["message"] = "within +/-10 psi - use the calculated ICP and FCP"
-            elif status == ICP_RECALCULATED:
-                check["message"] = (f"more than 10 psi high - RECALCULATED from retaken SIDPP "
-                                    f"{sidpp_at_start:,} psi: ICP {icp:,} psi, FCP {fcp:,} psi "
-                                    "(FCP is never lower than calculated)")
-                friction = final_circulating_pressure(
-                    actual_scr_pressure(observed_icp_psi, sidpp_at_start, sf), kmw, original_mud_weight_ppg)
-            else:
-                check["message"] = ("more than 10 psi low - a complication; calculated ICP and FCP "
-                                    "are kept (never recalculated lower)")
-            check["status"] = status
-            sheet["icp_check"] = check
-        steps = wait_and_weight_method(sicp_at_start, icp, fcp, kmw, stb, btsurf, sf, friction)
-        schedule = pressure_schedule(icp, fcp, string, pump, surface_line_volume_bbl, step_method,
-                                     sidpp_psi=sidpp_at_start, bit_tvd_ft=bit_tvd_ft, key_points=key_points)
-        sheet["kill_mud_rounding_note"] = kill_mud_rounding_note(
-            sidpp_psi, bit_tvd_ft, original_mud_weight_ppg, kmw,
-            kill_mud_overbalance(kmw, original_mud_weight_ppg, bit_tvd_ft))
-        if pit_gain_bbl is not None:
-            plot = wait_and_weight_kill_plot(sidpp_psi=sidpp_at_start, sicp_psi=sicp_at_start, icp_psi=icp,
-                                             fcp_psi=fcp, kill_mud_friction_psi=friction, **plot_inputs)
-            # Same well, same gauges, Driller's method: is W&W worse at the shoe?
-            compare = drillers_kill_plot(sidpp_psi=sidpp_at_start, sicp_psi=sicp_at_start, icp_psi=icp,
-                                         fcp_psi=fcp, **plot_inputs)
-            margin = shoe_margin_warning(plot, compare)
-            if margin:
-                plot = plot._replace(warnings=plot.warnings + [margin])
-        sheet["step_method"] = step_method
-        sheet["schedule"] = [
-            {"strokes": row.strokes, "md_ft": row.md_ft, "tvd_ft": row.tvd_ft,
-             "pressure_psi": row.pressure_psi, "pressure_plus_sf_psi": row.pressure_psi + sf, "label": row.label}
-            for row in schedule
-        ]
+        steps, plot = _wait_and_weight(
+            sheet, well, sidpp_psi, sicp_psi, step_method,
+            sidpp_psi if sidpp_at_start_psi is None else sidpp_at_start_psi,
+            sicp_psi if sicp_at_start_psi is None else sicp_at_start_psi,
+            observed_icp_psi,
+        )
     sheet["steps"] = [step._asdict() for step in steps]
-    if pit_gain_bbl is None:
-        sheet["plot"] = {"unavailable": PLOT_NEEDS_PIT_GAIN}
-    else:
-        sheet["plot"] = {
-            "pit_gain_bbl": pit_gain_bbl,
-            "points": [point._asdict() for point in plot.points],
-            "peak_casing": plot.peak_casing._asdict(),
-            "max_shoe": plot.max_shoe._asdict(),
-            "fracture_at_shoe_psi": plot.fracture_at_shoe_psi,
-            "maasp_psi": sheet["maasp_original_psi"],
-            "trapped_drill_pipe_psi": plot.trapped_drill_pipe_psi,
-            "trapped_casing_psi": plot.trapped_casing_psi,
-            "warnings": plot.warnings,
-            "notes": list(plot.notes),
-            "casing_forecast_valid": plot.casing_forecast_valid,
-            "model_limits": MODEL_LIMITS,
-        }
+    sheet["plot"] = _kill_plot_fragment(plot, pit_gain_bbl, sheet["maasp_original_psi"])
     return sheet
+
+
+def _string_depths(drill_string, key_points, bit_md_ft, survey, pump, surface_line_volume_bbl):
+    """Drill string rows, top down: key points and the bottom of each section, with strokes."""
+    string = without_names(drill_string)
+    rows = [(name, md) for name, md, _tvd in key_points]
+    md_ft = 0
+    for name, _capacity, length in drill_string:
+        md_ft += length
+        rows.append((f"bottom of {name}", md_ft))
+    rows[-1] = ("bit", bit_md_ft)
+    return [
+        {"name": name, "md_ft": md, "tvd_ft": tvd,
+         "strokes": strokes_to_length(string, md, pump, surface_line_volume_bbl)}
+        for name, md, tvd in sorted(depth_rows(rows, survey), key=lambda row: row[1])
+    ]
+
+
+def _annulus_depths(annulus_sections, key_points, bit_md_ft, shoe_md_ft, survey, pump):
+    """Annulus rows, bit up: key points, the shoe and the top of each section, with strokes."""
+    annulus = without_names(annulus_sections)
+    rows = [(name, md) for name, md, _tvd in key_points if md < bit_md_ft]
+    rows.append(("shoe", shoe_md_ft))
+    md_ft = bit_md_ft
+    for name, _capacity, length in annulus_sections:
+        md_ft -= length
+        rows.append((f"top of {name}", md_ft))
+    rows[-1] = ("surface", 0)
+    return [
+        {"name": name, "md_ft": md, "tvd_ft": tvd, "strokes": strokes_to_length(annulus, bit_md_ft - md, pump)}
+        for name, md, tvd in sorted(depth_rows(rows, survey), key=lambda row: -row[1])
+    ]
+
+
+def _icp_check(icp, fcp, observed_icp_psi, sidpp_at_start, kmw, original_mud_weight_ppg, sf):
+    """Wait and Weight ICP check at kill rate. Returns (icp, fcp, kill mud friction or None, check dict)."""
+    check = {"icp_plus_sf_psi": icp + sf, "observed_psi": observed_icp_psi}
+    icp, fcp, status = kill_pressures_at_kill_rate(
+        icp, fcp, observed_icp_psi, sidpp_at_start, kmw, original_mud_weight_ppg, sf
+    )
+    friction = None
+    if status == ICP_MATCHES:
+        check["message"] = "within +/-10 psi - use the calculated ICP and FCP"
+    elif status == ICP_RECALCULATED:
+        check["message"] = (f"more than 10 psi high - RECALCULATED from retaken SIDPP "
+                            f"{sidpp_at_start:,} psi: ICP {icp:,} psi, FCP {fcp:,} psi "
+                            "(FCP is never lower than calculated)")
+        friction = final_circulating_pressure(
+            actual_scr_pressure(observed_icp_psi, sidpp_at_start, sf), kmw, original_mud_weight_ppg)
+    else:
+        check["message"] = ("more than 10 psi low - a complication; calculated ICP and FCP "
+                            "are kept (never recalculated lower)")
+    check["status"] = status
+    return icp, fcp, friction, check
+
+
+def _wait_and_weight(sheet, well, sidpp_psi, sicp_psi, step_method, sidpp_at_start, sicp_at_start,
+                     observed_icp_psi):
+    """Wait and Weight: ICP check, steps, step-down schedule and kill plot. Fills in `sheet`.
+
+    Returns (steps, plot or None).
+    """
+    icp, fcp, sf = sheet["icp_psi"], sheet["fcp_psi"], sheet["safety_margin_psi"]
+    kmw, omw, bit_tvd = sheet["kill_mud_weight_ppg"], well["original_mud_weight_ppg"], well["bit_tvd_ft"]
+    friction = None
+    if observed_icp_psi is not None:
+        icp, fcp, friction, sheet["icp_check"] = _icp_check(icp, fcp, observed_icp_psi, sidpp_at_start,
+                                                            kmw, omw, sf)
+    steps = wait_and_weight_method(sicp_at_start, icp, fcp, kmw, sheet["surface_to_bit_strokes"],
+                                   sheet["bit_to_surface_strokes"], sf, friction)
+    schedule = pressure_schedule(icp, fcp, well["drill_string_sections"], well["pump_output_bbl_per_stk"],
+                                 well["surface_line_volume_bbl"], step_method, sidpp_psi=sidpp_at_start,
+                                 bit_tvd_ft=bit_tvd, key_points=well["key_points"])
+    sheet["kill_mud_rounding_note"] = kill_mud_rounding_note(
+        sidpp_psi, bit_tvd, omw, kmw, kill_mud_overbalance(kmw, omw, bit_tvd))
+    plot = None
+    if well["pit_gain_bbl"] is not None:
+        plot = wait_and_weight_kill_plot(sidpp_psi=sidpp_at_start, sicp_psi=sicp_at_start, icp_psi=icp,
+                                         fcp_psi=fcp, kill_mud_friction_psi=friction, **well)
+        # Same well, same gauges, Driller's method: is W&W worse at the shoe?
+        compare = drillers_kill_plot(sidpp_psi=sidpp_at_start, sicp_psi=sicp_at_start, icp_psi=icp,
+                                     fcp_psi=fcp, **well)
+        margin = shoe_margin_warning(plot, compare)
+        if margin:
+            plot = plot._replace(warnings=plot.warnings + [margin])
+    sheet["step_method"] = step_method
+    sheet["schedule"] = [
+        {"strokes": row.strokes, "md_ft": row.md_ft, "tvd_ft": row.tvd_ft,
+         "pressure_psi": row.pressure_psi, "pressure_plus_sf_psi": row.pressure_psi + sf, "label": row.label}
+        for row in schedule
+    ]
+    return steps, plot
+
+
+def _kill_plot_fragment(plot, pit_gain_bbl, maasp_psi):
+    """The sheet's "plot" entry: the kill plot as plain dicts, or why there is none."""
+    if pit_gain_bbl is None:
+        return {"unavailable": PLOT_NEEDS_PIT_GAIN}
+    return {
+        "pit_gain_bbl": pit_gain_bbl,
+        "points": [point._asdict() for point in plot.points],
+        "peak_casing": plot.peak_casing._asdict(),
+        "max_shoe": plot.max_shoe._asdict(),
+        "fracture_at_shoe_psi": plot.fracture_at_shoe_psi,
+        "maasp_psi": maasp_psi,
+        "trapped_drill_pipe_psi": plot.trapped_drill_pipe_psi,
+        "trapped_casing_psi": plot.trapped_casing_psi,
+        "warnings": plot.warnings,
+        "notes": list(plot.notes),
+        "casing_forecast_valid": plot.casing_forecast_valid,
+        "model_limits": MODEL_LIMITS,
+    }
 
 
 def volumetric_sheet(
@@ -438,21 +470,7 @@ def volumetric_sheet(
     shoe_md = shoe_md_ft if shoe_md_ft is not None else shoe_tvd_ft
     vertical = td_md == td_tvd and not key_points
     survey = [(md, tvd) for _name, md, tvd in key_points] + [(shoe_md, shoe_tvd_ft), (td_md, td_tvd)]
-    sections, horizontal = [], False
-    if vertical:
-        sections = [{"name": name, "capacity_bbl_per_ft": capacity, "length_ft": length}
-                    for name, capacity, length in annulus_bottom_up]
-    else:
-        bottom_md = td_md
-        for name, capacity, length in annulus_bottom_up:
-            top_md = bottom_md - length
-            section_tvd = tvd_at_md(bottom_md, survey) - tvd_at_md(top_md, survey)
-            corrected = angle_corrected_volume_to_bleed(pw, gradient, capacity, length, section_tvd)
-            horizontal = horizontal or corrected is None
-            sections.append({"name": name, "capacity_bbl_per_ft": capacity, "length_ft": length,
-                             "tvd_ft": section_tvd, "tvd_over_md": section_tvd / length,
-                             "angle_corrected_bleed_bbl": corrected})
-            bottom_md = top_md
+    sections, horizontal = _volumetric_sections(annulus_bottom_up, vertical, td_md, survey, pw, gradient)
 
     position = pipe_position(pipe_bottom_md_ft, td_md)
     no_line = drill_pipe_reading(position, float_in_string)
@@ -468,6 +486,140 @@ def volumetric_sheet(
     forecast, model_surface = model.forecast()
 
     # The table: the readings decide when the gas is at surface; the forecast gives each hold.
+    rows = _volumetric_table(forecast, model_surface, sicp_rises_after_each_cycle, sicp_psi, sf, pw,
+                             maasp_psi, shoe_margin_psi)
+
+    # Gas at surface: readings vs the model.
+    readings_bbl, arrival = _gas_at_surface_check(rows, model, model_surface, pit_gain_bbl)
+
+    # Lubricate and bleed: until the bbl lubricated = the gas volume at surface (from the readings).
+    stopping_bbl = round_to_tenth(pit_gain_bbl + (readings_bbl or 0))
+    surface_capacity = annulus[-1][0]
+
+    # What the sheet says before the tables.
+    notes = _volumetric_notes(position, float_in_string, pipe_bottom_md_ft, influx, shoe_tvd_ft == td_tvd)
+    sheet = {
+        "title": title,
+        "mud_weight_ppg": original_mud_weight_ppg,
+        "mud_gradient_psi_per_ft": gradient,
+        "kill_mud_weight_ppg": kill_mud_weight_ppg,
+        "kill_mud_gradient_psi_per_ft": lubricated_gradient,
+        "maasp_psi": maasp_psi,
+        "fracture_psi": fracture_psi,
+        "shoe_margin_psi": shoe_margin_psi,
+        "tiers": TIERS,
+        "safety_margin_psi": sf,
+        "working_pressure_psi": pw,
+        "pit_gain_bbl": pit_gain_bbl,
+        "influx": _influx_fragment(influx, sidpp_psi),
+        "precheck": precheck_warning(sicp_psi, sf, pw, maasp_psi, shoe_margin_psi),
+        "notes": notes,
+        "vertical": vertical,
+        "sections": sections,
+        "horizontal_note": horizontal,
+        "capacity_choices": _capacity_choices(choices, capacity_choice, pw, gradient),
+        "capacity_choice": capacity_choice,
+        "bleed_by_annulus": _bleed_by_annulus(forecast),
+        "sicp_psi": sicp_psi,
+        "volumetric": rows,
+        "model_gas_at_surface": model_surface._asdict(),
+        "readings_gas_at_surface_bbl": readings_bbl,
+        "arrival_warning": arrival,
+        "surface_capacity_bbl_per_ft": surface_capacity,
+        "stopping_volume_bbl": stopping_bbl,
+        "model_gas_volume_bbl": model_surface.gas_volume_bbl,
+    }
+    lube_entries, lube = _lubricate_and_bleed_fragment(
+        sicp_gas_at_surface_psi, pw, bbl_pumped_each_cycle, lubricated_gradient, gradient, surface_capacity,
+        stopping_bbl, influx.formation_psi, td_tvd, well, key_points, sf)
+    sheet.update(lube_entries)
+    sheet["pipe_position"] = position
+    sheet["pipe_note"] = notes[0]
+    sheet["plot"] = {
+        "volumetric": volumetric_points(rows, sicp_psi, sicp_gas_at_surface_psi,
+                                        sidpp_psi if no_line is None else None),
+        "lubricate_and_bleed": lubricate_and_bleed_points(sicp_gas_at_surface_psi, lube),
+        "drill_pipe_label": no_line,
+        "maasp_psi": maasp_psi,
+    }
+    sheet["schematic"] = _volumetric_schematic(td_md, td_tvd, shoe_md, shoe_tvd_ft, key_points,
+                                               pipe_bottom_md_ft, survey, position)
+    return sheet
+
+
+def _gas_at_surface_check(rows, model, model_surface, pit_gain_bbl):
+    """bbl bled when the readings put the gas at surface, and a warning if the model disagrees."""
+    readings_bbl = rows[-1]["total_bled_bbl"] if rows and rows[-1]["gas_at_surface"] else None
+    if readings_bbl is None:
+        return None, None
+    where = model.position(rows[-1]["hold_psi"], round_to_tenth(pit_gain_bbl + readings_bbl))
+    return readings_bbl, arrival_warning(readings_bbl, model_surface.bled_bbl, where.top_tvd_ft if where else None)
+
+
+def _volumetric_notes(position, float_in_string, pipe_bottom_md_ft, influx, shoe_at_td_tvd):
+    """What the sheet says before the tables: the pipe, the lateral, a shoe at the heel."""
+    notes = [pipe_note(position, float_in_string, pipe_bottom_md_ft)]
+    if influx.in_lateral:
+        notes += [LATERAL_NOTE, LATERAL_GRADIENT_NOTE]
+    if shoe_at_td_tvd:
+        notes.append(SHOE_AT_HEEL_NOTE)
+    return notes
+
+
+def _influx_fragment(influx, sidpp_psi):
+    """The influx at shut-in, and where Pf came from."""
+    return {"height_md_ft": influx.height_md_ft, "height_tvd_ft": influx.height_tvd_ft,
+            "gradient_psi_per_ft": influx.gradient_psi_per_ft, "formation_psi": influx.formation_psi,
+            "pf_note": PF_ESTIMATED if influx.pf_estimated else f"from SIDPP {sidpp_psi:,} psi"}
+
+
+def _capacity_choices(choices, capacity_choice, pw, gradient):
+    """Each annular capacity the team could choose, its bleed per cycle, and which is used."""
+    return [
+        {"choice": choice, "capacity_bbl_per_ft": capacity, "used": choice == capacity_choice,
+         "bleed_bbl": volume_to_bleed_per_cycle(pw, gradient, capacity)}
+        for choice, capacity in choices.items()
+    ]
+
+
+def _volumetric_schematic(td_md, td_tvd, shoe_md, shoe_tvd_ft, key_points, pipe_bottom_md_ft, survey, position):
+    """Schematic for the volumetric sheet: TD, the shoe, the key points and where the pipe is."""
+    return {
+        "bit_md_ft": td_md, "bit_tvd_ft": td_tvd, "bottom_name": "TD",
+        "shoe_md_ft": shoe_md, "shoe_tvd_ft": shoe_tvd_ft,
+        "key_points": [{"name": name, "md_ft": md, "tvd_ft": tvd} for name, md, tvd in key_points],
+        "string": ([] if pipe_bottom_md_ft is None else
+                   [{"name": "pipe", "top_md_ft": 0, "bottom_md_ft": pipe_bottom_md_ft, "volume_bbl": None}]),
+        "pipe_bottom_tvd_ft": None if pipe_bottom_md_ft is None else tvd_at_md(pipe_bottom_md_ft, survey),
+        "pipe_on_bottom": position == ON_BOTTOM,
+    }
+
+
+def _volumetric_sections(annulus_bottom_up, vertical, td_md, survey, pw, gradient):
+    """Annulus sections for the sheet; deviated wells get TVD and the angle-corrected bleed.
+
+    Returns (sections, horizontal) - horizontal is True when a section has no TVD (no bleed).
+    """
+    if vertical:
+        return [{"name": name, "capacity_bbl_per_ft": capacity, "length_ft": length}
+                for name, capacity, length in annulus_bottom_up], False
+    sections, horizontal, bottom_md = [], False, td_md
+    for name, capacity, length in annulus_bottom_up:
+        top_md = bottom_md - length
+        section_tvd = tvd_at_md(bottom_md, survey) - tvd_at_md(top_md, survey)
+        corrected = angle_corrected_volume_to_bleed(pw, gradient, capacity, length, section_tvd)
+        horizontal = horizontal or corrected is None
+        sections.append({"name": name, "capacity_bbl_per_ft": capacity, "length_ft": length,
+                         "tvd_ft": section_tvd, "tvd_over_md": section_tvd / length,
+                         "angle_corrected_bleed_bbl": corrected})
+        bottom_md = top_md
+    return sections, horizontal
+
+
+def _volumetric_table(forecast, model_surface, sicp_rises_after_each_cycle, sicp_psi, sf, pw, maasp_psi,
+                      shoe_margin_psi):
+    """The volumetric cycle table: the crew's readings decide when the gas is at surface,
+    the forecast gives each hold and bleed. Stops at the first gas-at-surface reading."""
     rows, total, hold, standard, last = [], 0.0, sicp_psi + sf, sicp_psi + sf, None
     for cycle, rise in enumerate(sicp_rises_after_each_cycle, start=1):
         f = forecast[cycle - 1] if cycle <= len(forecast) else None
@@ -492,96 +644,62 @@ def volumetric_sheet(
             "bhp_at_hold_vs_pf_psi": f.bhp_at_hold_vs_pf_psi if f else None,
             "bhp_after_bleed_vs_pf_psi": f.bhp_after_bleed_vs_pf_psi if f else None,
         }
-        reasons = []
-        if last and last["tier"] in (2, 3, 4):
-            reasons.append(f"Standard re-based after shoe-limited cycle {last['cycle']}: previous hold used + Pw.")
-        if row["correction_psi"]:
-            reasons.append(correction_note(row["correction_psi"]))
-            if row["tier"] in (0, 1) and hold - standard != row["correction_psi"]:
-                reasons.append(f"Hold to use is {hold - standard:,} psi above the standard (corrections so far).")
         row["warning"] = tier_warning(f, sf, shoe_margin_psi) if f else None
-        if row["warning"]:
-            reasons.append(row["warning"])
-        label = maasp_label(hold, maasp_psi, row["gas_below_shoe"]) if f else None
-        if label:
-            reasons.append(label)
-        if not f:
-            reasons.append("beyond the forecast (the model has the gas at surface): standard step")
-        row["reasons"] = reasons
+        row["reasons"] = _volumetric_reasons(row, last, f, hold, standard, maasp_psi)
         rows.append(row)
         last = row
         if row["gas_at_surface"]:
             break
+    return rows
 
-    # Gas at surface: readings vs the model.
-    readings_bbl = rows[-1]["total_bled_bbl"] if rows and rows[-1]["gas_at_surface"] else None
-    arrival = None
-    if readings_bbl is not None:
-        where = model.position(rows[-1]["hold_psi"], round_to_tenth(pit_gain_bbl + readings_bbl))
-        arrival = arrival_warning(readings_bbl, model_surface.bled_bbl, where.top_tvd_ft if where else None)
 
-    # Lubricate and bleed: until the bbl lubricated = the gas volume at surface (from the readings).
-    stopping_bbl = round_to_tenth(pit_gain_bbl + (readings_bbl or 0))
-    surface_capacity = annulus[-1][0]
-    lube = lubricate_and_bleed_to_volume(sicp_gas_at_surface_psi, pw, bbl_pumped_each_cycle,
-                                         lubricated_gradient, surface_capacity, stopping_bbl)
-    lubricated = round_to_tenth(sum(row.bbl_pumped for row in lube))
-    end_casing = lube[-1].bleed_to_psi if lube else sicp_gas_at_surface_psi
-    underbalance = remaining_underbalance(influx.formation_psi, lubricated, lubricated_gradient, gradient,
-                                          td_tvd, surface_capacity, well.tvd)
-    vertical_points = [md for _name, md, tvd in key_points if md == tvd]
-    kop_md = max(vertical_points) if vertical_points else None
-    past_kop = cycles_past_kop(lube, surface_capacity, kop_md)
+def _volumetric_reasons(row, last, f, hold, standard, maasp_psi):
+    """Why a cycle's hold is what it is: re-basing, corrections, shoe tier, MAASP."""
+    reasons = []
+    if last and last["tier"] in (2, 3, 4):
+        reasons.append(f"Standard re-based after shoe-limited cycle {last['cycle']}: previous hold used + Pw.")
+    if row["correction_psi"]:
+        reasons.append(correction_note(row["correction_psi"]))
+        if row["tier"] in (0, 1) and hold - standard != row["correction_psi"]:
+            reasons.append(f"Hold to use is {hold - standard:,} psi above the standard (corrections so far).")
+    if row["warning"]:
+        reasons.append(row["warning"])
+    label = maasp_label(hold, maasp_psi, row["gas_below_shoe"]) if f else None
+    if label:
+        reasons.append(label)
+    if not f:
+        reasons.append("beyond the forecast (the model has the gas at surface): standard step")
+    return reasons
 
-    # What the sheet says before the tables.
-    notes = [pipe_note(position, float_in_string, pipe_bottom_md_ft)]
-    if influx.in_lateral:
-        notes += [LATERAL_NOTE, LATERAL_GRADIENT_NOTE]
-    if shoe_tvd_ft == td_tvd:
-        notes.append(SHOE_AT_HEEL_NOTE)
+
+def _bleed_by_annulus(forecast):
+    """One row per annulus the gas passes through: its capacity, bleed per cycle, first cycle."""
     bleeds = []
     for row in forecast:
         if not bleeds or bleeds[-1]["capacity_bbl_per_ft"] != row.capacity_bbl_per_ft:
             bleeds.append({"capacity_bbl_per_ft": row.capacity_bbl_per_ft, "bleed_bbl": row.bleed_bbl,
-                           "from_cycle": row.cycle, "bled_before_bbl": round_to_tenth(row.total_bled_bbl - row.bleed_bbl)})
-    pipe = ([] if pipe_bottom_md_ft is None else
-            [{"name": "pipe", "top_md_ft": 0, "bottom_md_ft": pipe_bottom_md_ft, "volume_bbl": None}])
+                           "from_cycle": row.cycle,
+                           "bled_before_bbl": round_to_tenth(row.total_bled_bbl - row.bleed_bbl)})
+    return bleeds
+
+
+def _lubricate_and_bleed_fragment(sicp_gas_at_surface_psi, pw, bbl_pumped_each_cycle, lubricated_gradient,
+                                  gradient, surface_capacity, stopping_bbl, formation_psi, td_tvd, well,
+                                  key_points, sf):
+    """Lubricate and bleed until the bbl lubricated = the gas volume at surface.
+
+    Returns (the sheet entries for it, the raw rows for the plot).
+    """
+    lube = lubricate_and_bleed_to_volume(sicp_gas_at_surface_psi, pw, bbl_pumped_each_cycle,
+                                         lubricated_gradient, surface_capacity, stopping_bbl)
+    lubricated = round_to_tenth(sum(row.bbl_pumped for row in lube))
+    end_casing = lube[-1].bleed_to_psi if lube else sicp_gas_at_surface_psi
+    underbalance = remaining_underbalance(formation_psi, lubricated, lubricated_gradient, gradient,
+                                          td_tvd, surface_capacity, well.tvd)
+    vertical_points = [md for _name, md, tvd in key_points if md == tvd]
+    kop_md = max(vertical_points) if vertical_points else None
+    past_kop = cycles_past_kop(lube, surface_capacity, kop_md)
     return {
-        "title": title,
-        "mud_weight_ppg": original_mud_weight_ppg,
-        "mud_gradient_psi_per_ft": gradient,
-        "kill_mud_weight_ppg": kill_mud_weight_ppg,
-        "kill_mud_gradient_psi_per_ft": lubricated_gradient,
-        "maasp_psi": maasp_psi,
-        "fracture_psi": fracture_psi,
-        "shoe_margin_psi": shoe_margin_psi,
-        "tiers": TIERS,
-        "safety_margin_psi": sf,
-        "working_pressure_psi": pw,
-        "pit_gain_bbl": pit_gain_bbl,
-        "influx": {"height_md_ft": influx.height_md_ft, "height_tvd_ft": influx.height_tvd_ft,
-                   "gradient_psi_per_ft": influx.gradient_psi_per_ft, "formation_psi": influx.formation_psi,
-                   "pf_note": PF_ESTIMATED if influx.pf_estimated else f"from SIDPP {sidpp_psi:,} psi"},
-        "precheck": precheck_warning(sicp_psi, sf, pw, maasp_psi, shoe_margin_psi),
-        "notes": notes,
-        "vertical": vertical,
-        "sections": sections,
-        "horizontal_note": horizontal,
-        "capacity_choices": [
-            {"choice": choice, "capacity_bbl_per_ft": capacity, "used": choice == capacity_choice,
-             "bleed_bbl": volume_to_bleed_per_cycle(pw, gradient, capacity)}
-            for choice, capacity in choices.items()
-        ],
-        "capacity_choice": capacity_choice,
-        "bleed_by_annulus": bleeds,
-        "sicp_psi": sicp_psi,
-        "volumetric": rows,
-        "model_gas_at_surface": model_surface._asdict(),
-        "readings_gas_at_surface_bbl": readings_bbl,
-        "arrival_warning": arrival,
-        "surface_capacity_bbl_per_ft": surface_capacity,
-        "stopping_volume_bbl": stopping_bbl,
-        "model_gas_volume_bbl": model_surface.gas_volume_bbl,
         "lubricate_and_bleed": [dict(row._asdict(), past_kop=row.cycle in past_kop) for row in lube],
         "lubricated_bbl": lubricated,
         "end_casing_psi": end_casing,
@@ -590,24 +708,7 @@ def volumetric_sheet(
         "kop_md_ft": kop_md,
         "kill_mud_column_ft": kill_mud_column_ft(lubricated, surface_capacity) if kop_md is not None else None,
         "passed_kop": bool(past_kop),
-        "pipe_position": position,
-        "pipe_note": notes[0],
-        "plot": {
-            "volumetric": volumetric_points(rows, sicp_psi, sicp_gas_at_surface_psi,
-                                            sidpp_psi if no_line is None else None),
-            "lubricate_and_bleed": lubricate_and_bleed_points(sicp_gas_at_surface_psi, lube),
-            "drill_pipe_label": no_line,
-            "maasp_psi": maasp_psi,
-        },
-        "schematic": {
-            "bit_md_ft": td_md, "bit_tvd_ft": td_tvd, "bottom_name": "TD",
-            "shoe_md_ft": shoe_md, "shoe_tvd_ft": shoe_tvd_ft,
-            "key_points": [{"name": name, "md_ft": md, "tvd_ft": tvd} for name, md, tvd in key_points],
-            "string": pipe,
-            "pipe_bottom_tvd_ft": None if pipe_bottom_md_ft is None else tvd_at_md(pipe_bottom_md_ft, survey),
-            "pipe_on_bottom": position == ON_BOTTOM,
-        },
-    }
+    }, lube
 
 
 BULLHEAD_PROCEDURE = (
@@ -812,27 +913,41 @@ def reverse_circulation_sheet(
         "volume_below_ssd_bbl": below,
         "bullhead_below_initial_psi": min(initial, limit_psi),
         "bullhead_below_final_psi": min(final, limit_psi),
-        "schematic": {
-            "bit_md_ft": top_perf_md, "bit_tvd_ft": top_perf_tvd_ft, "bottom_name": "Top perf",
-            "shoe_md_ft": None, "shoe_tvd_ft": None,
-            "key_points": [{"name": name, "md_ft": md, "tvd_ft": tvd} for name, md, tvd in key_points],
-            "string": section_depths(list(tubing_sections) + [
-                (f"tubing, {circulating_point} to packer", tubing[-1][0], packer_md - ssd_md)]),
-            "circulating_point": circulating_point, "ssd_md_ft": ssd_md, "ssd_tvd_ft": ssd_tvd_ft,
-            "packer_md_ft": packer_md, "packer_tvd_ft": packer_tvd_ft,
-        },
+        "schematic": _reverse_schematic(tubing_sections, circulating_point, key_points, top_perf_md,
+                                        top_perf_tvd_ft, ssd_md, ssd_tvd_ft, packer_md, packer_tvd_ft),
     }
-    if observed_icp_psi is None:
-        return sheet
-    fcp, floored = reverse.final_circulating_pressure(observed_icp_psi, kwf, packer_fluid_ppg, ssd_tvd_ft)
-    steps = reverse.reverse_circulation_steps(sitp, observed_icp_psi, fcp, annulus_strokes, tubing_strokes)
-    schedule = reverse.reverse_schedule(observed_icp_psi, kwf, packer_fluid_ppg, annulus, tubing, pump, frac,
-                                        gradient, top_perf_tvd_ft, limit_psi, ssd_tvd_ft=ssd_tvd_ft,
-                                        key_points=key_points)
-    sheet.update({
+    if observed_icp_psi is not None:
+        sheet.update(_reverse_kill(sheet, observed_icp_psi, annulus, tubing, pump, gradient, limit_psi,
+                                   key_points))
+    return sheet
+
+
+def _reverse_schematic(tubing_sections, circulating_point, key_points, top_perf_md, top_perf_tvd_ft,
+                       ssd_md, ssd_tvd_ft, packer_md, packer_tvd_ft):
+    """Completion schematic for the reverse circulation sheet."""
+    return {
+        "bit_md_ft": top_perf_md, "bit_tvd_ft": top_perf_tvd_ft, "bottom_name": "Top perf",
+        "shoe_md_ft": None, "shoe_tvd_ft": None,
+        "key_points": [{"name": name, "md_ft": md, "tvd_ft": tvd} for name, md, tvd in key_points],
+        "string": section_depths(list(tubing_sections) + [
+            (f"tubing, {circulating_point} to packer", tubing_sections[-1][1], packer_md - ssd_md)]),
+        "circulating_point": circulating_point, "ssd_md_ft": ssd_md, "ssd_tvd_ft": ssd_tvd_ft,
+        "packer_md_ft": packer_md, "packer_tvd_ft": packer_tvd_ft,
+    }
+
+
+def _reverse_kill(sheet, observed_icp_psi, annulus, tubing, pump, gradient, limit_psi, key_points):
+    """Once the annulus pressure at kill rate is read: FCP, kill steps and the pump pressure schedule."""
+    kwf, packer_fluid, ssd_tvd = sheet["kill_fluid_ppg"], sheet["packer_fluid_ppg"], sheet["ssd_tvd_ft"]
+    fcp, floored = reverse.final_circulating_pressure(observed_icp_psi, kwf, packer_fluid, ssd_tvd)
+    steps = reverse.reverse_circulation_steps(sheet["sitp_psi"], observed_icp_psi, fcp, sheet["annulus_strokes"],
+                                              sheet["tubing_strokes"])
+    schedule = reverse.reverse_schedule(observed_icp_psi, kwf, packer_fluid, annulus, tubing, pump,
+                                        sheet["fracture_psi"], gradient, sheet["top_perf_tvd_ft"], limit_psi,
+                                        ssd_tvd_ft=ssd_tvd, key_points=key_points)
+    return {
         "fcp_psi": fcp,
         "fcp_floor_warning": reverse.FCP_FLOOR_WARNING if floored else None,
         "steps": [step._asdict() for step in steps],
         "schedule": [row._asdict() for row in schedule],
-    })
-    return sheet
+    }

@@ -93,9 +93,9 @@ def build(wb):
     c = sb.calc("Maximum Allowable Annular Surface Pressure (MAASP)",
                 eq="MAASP = (LOT_EMW - MW) x 0.052 x Shoe TVD",
                 note="Valid only while the annulus above the shoe contains mud of density MW. "
-                     "Rounding rule: maximized values round UP to whole psi (1000.1 -> 1001).")
+                     "Rounding rule: a maximum allowable pressure rounds DOWN to whole psi (1000.9 -> 1000), so the limit is never overstated.")
     maasp = c.out("MAASP (initial, with current mud)",
-                  f"ROUNDUP(ROUND(({lot}-{omw})*0.052*{shoe_tvd},6),0)", "psi", fmt="#,##0")
+                  f"ROUNDDOWN(ROUND((ROUNDDOWN(ROUND({lot},6),1)-{omw})*0.052*{shoe_tvd},6),0)", "psi", fmt="#,##0")
 
     # ------------------------------------------------------- drill string table
     sb.section("2. Drill String Volume (component by component, top down)")
@@ -142,7 +142,7 @@ def build(wb):
     c.out("Length check vs bit MD",
           f'IF({str_len}={md},"OK - matches bit MD","CHECK: components <> bit MD")', None, fmt="@")
     str_vol = c.out("Drill string volume", f"SUM($F${first}:$F${last})", "bbl", fmt="0.0")
-    stb = c.out("Strokes surface to bit", f"ROUNDUP(ROUND({str_vol}/{spr},6),0)", None, fmt="#,##0")
+    stb = c.out("Strokes surface to bit", f"ROUND(ROUND({str_vol}/{spr},6),0)", None, fmt="#,##0")
     c.out("Time surface to bit", f"{stb}/{krate}", None, fmt="0.0", note="minutes at kill rate")
 
     # ------------------------------------------------------------ annulus table
@@ -172,7 +172,7 @@ def build(wb):
     c = sb.calc("Annulus Totals",
                 eq="Annular capacity = (Dh^2 - Dp^2)/1029.4 [bbl/ft]")
     ann_vol = c.out("Annulus volume", f"SUM($F${afirst}:$F${alast})", "bbl", fmt="0.0")
-    bts = c.out("Strokes bit to surface", f"ROUNDUP(ROUND({ann_vol}/{spr},6),0)", None, fmt="#,##0")
+    bts = c.out("Strokes bit to surface", f"ROUND(ROUND({ann_vol}/{spr},6),0)", None, fmt="#,##0")
     tot = c.out("Total circulation strokes", f"{stb}+{bts}", None, fmt="#,##0")
     c.out("Total circulation time", f"{tot}/{krate}", None, fmt="0.0", note="minutes at kill rate")
 
@@ -188,9 +188,9 @@ def build(wb):
     sb.section("5. Kill Calculations")
     c = sb.calc("Kill Mud Weight (KMW)",
                 eq="KMW = OMW + SIDPP / (0.052 x TVD)",
-                note="TVD, never MD. Round UP to the nearest 0.1 ppg for practical mixing.")
+                note="TVD, never MD. Rounding rule: kill mud weight rounds UP to the NEXT 0.1 ppg - an exact 0.1 still steps up (11.40 -> 11.5).")
     kmw_x = c.out("Kill mud weight (exact)", f"{omw}+{sidpp}/(0.052*{tvd})", "ppg", fmt="0.000")
-    kmw = c.out("Kill mud weight (rounded up)", f"ROUNDUP(ROUND({kmw_x}*10,6),0)/10", "ppg", fmt="0.0")
+    kmw = c.out("Kill mud weight (rounded up)", f"(ROUNDDOWN(ROUND({kmw_x}*10,6),0)+1)/10", "ppg", fmt="0.0")
 
     c = sb.calc("Initial & Final Circulating Pressure",
                 eq="ICP = SCR + SIDPP;   FCP = SCR x KMW / OMW")
@@ -220,8 +220,8 @@ def build(wb):
 
     c = sb.calc("MAASP After Kill",
                 eq="MAASP_kill = (LOT_EMW - KMW) x 0.052 x Shoe TVD",
-                note="Rounding rule: maximized values round UP to whole psi.")
-    maasp_k = c.out("MAASP with kill mud", f"ROUNDUP(ROUND(({lot}-{kmw})*0.052*{shoe_tvd},6),0)",
+                note="Rounding rule: a maximum allowable pressure rounds DOWN to whole psi (1000.9 -> 1000), so the limit is never overstated.")
+    maasp_k = c.out("MAASP with kill mud", f"ROUNDDOWN(ROUND((ROUNDDOWN(ROUND({lot},6),1)-{kmw})*0.052*{shoe_tvd},6),0)",
                     "psi", fmt="#,##0")
 
     # ------------------------------------------------- survey-driven schedule

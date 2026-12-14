@@ -3,6 +3,7 @@
 import pytest
 
 from killsheet.hydraulics import (
+    annular_flow_regime,
     annular_pressure_loss_psi,
     bit_hydraulic_horsepower,
     bit_hydraulics_report,
@@ -84,3 +85,47 @@ def test_bit_hydraulics_report():
     assert report["hydraulic_horsepower_hhp"] > 0
     assert report["hsi_hp_per_sq_in"] > 0
     assert report["jet_impact_force_lbf"] > 0
+
+
+def test_annular_flow_regime_laminar_hand_check():
+    # 12 ppg, PV 25, YP 15, 400 gpm, 8-1/2" x 5":
+    # V = 24.5 x 400 / (72.25 - 25) = 207.4 ft/min = 3.457 ft/s
+    # mu_a = 25 + 5 x 15 x 3.5 / 3.457 = 100.9 cP
+    # N_Re = 757 x 12 x 3.457 x 0.816 x 3.5 / 100.9 = 888 -> laminar
+    r = annular_flow_regime(12.0, 25.0, 15.0, 400.0, 8.5, 5.0)
+    assert r["annular_velocity_ft_per_min"] == 207.4
+    assert r["apparent_viscosity_cp"] == 100.9
+    assert r["reynolds_number"] == 888
+    assert r["regime"] == "laminar"
+
+
+def test_turbulent_annulus_warns():
+    # Brine-like fluid, PV 1, YP 0: N_Re about 67,000
+    assert annular_flow_regime(9.0, 1.0, 0.0, 400.0, 8.5, 5.0)["regime"] == "turbulent"
+    with pytest.warns(RuntimeWarning, match="turbulent"):
+        annular_pressure_loss_psi(9.0, 1.0, 0.0, 400.0, 8.5, 5.0, 10_000)
+
+
+def test_bit_hydraulics_hand_worked():
+    # 10 ppg, 500 gpm, 3 x 12/32" nozzles, 8-1/2" bit
+    # TFA = 3 x pi/4 x 0.375^2 = 0.3313 in2
+    # Vn = 500 / (3.117 x 0.3313) = 484.2 ft/s
+    # dPb = 10 x 500^2 / (12031 x 0.95^2 x 0.3313^2) = 2,097.7 -> 2,098 psi
+    # HHP = 2,098 x 500 / 1714 = 612.0;  HSI = 612.0 / 56.745 = 10.79
+    # JIF = 0.01733 x 500 x sqrt(10 x 2,098) = 1,255 lbf
+    r = bit_hydraulics_report(10.0, 500.0, 8.5, [12, 12, 12])
+    assert r["tfa_sq_in"] == 0.3313
+    assert r["nozzle_velocity_fps"] == 484.2
+    assert r["bit_pressure_drop_psi"] == 2098
+    assert r["hydraulic_horsepower_hhp"] == 612.0
+    assert r["hsi_hp_per_sq_in"] == 10.79
+    assert r["jet_impact_force_lbf"] == 1255
+
+
+def test_annular_loss_and_ecd_hand_worked():
+    # 12 ppg, PV 25, YP 15, 400 gpm, 8-1/2" x 5", 10,000 ft (laminar, see above):
+    # [25 x 207.4 / (60000 x 3.5^2) + 15 / (200 x 3.5)] x 10,000 = 284.8 -> 285 psi
+    # ECD = 12 + 285 / (0.052 x 10,000) = 12.548 -> 12.55 ppg
+    dp = annular_pressure_loss_psi(12.0, 25.0, 15.0, 400.0, 8.5, 5.0, 10_000)
+    assert dp == 285
+    assert equivalent_circulating_density_ppg(12.0, dp, 10_000) == 12.55

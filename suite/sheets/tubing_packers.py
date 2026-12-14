@@ -128,7 +128,7 @@ def build(wb):
                 eq="n [ft] = F / (w x BF);   F_hel = 5.55 x (E x I x w_b^2)^(1/3)",
                 note="n = distance from the bottom to the neutral point for compressive force F. Buckled below the neutral point. F_hel is the vertical-well helical buckling onset load (Lubinski/Wu form) - approximate; deviation and clearance change it.")
     fc = c.inp("Compression at bottom of string (F)", 15000, "lbf", fmt="#,##0")
-    n = c.out("Neutral point above bottom (n)", f"{fc}/({w}*{bf})", "ft", fmt="#,##0")
+    c.out("Neutral point above bottom (n)", f"{fc}/({w}*{bf})", "ft", fmt="#,##0")
     c.out("Helical buckling onset force (F_hel)", f"5.55*({e_mod}*{i_mom}*{wb}^2)^(1/3)",
           "lbf", fmt="#,##0")
     c.out("Buckling status",
