@@ -1,3 +1,6 @@
+> **This project is now part of Wells Suite** — [https://wells.kirkkeel.com](https://wells.kirkkeel.com) (public repository link to be added).
+> Active development continues in Wells Suite; this standalone repository is kept for reference.
+
 # Kill Sheet Calculator
 
 [![Tests](https://github.com/Greybeard00007/kill-sheet-calculations/actions/workflows/tests.yml/badge.svg)](https://github.com/Greybeard00007/kill-sheet-calculations/actions/workflows/tests.yml)
